@@ -1,0 +1,11 @@
+# Cấu hình DMOJ judge-server cho hub
+id: hub
+key: hub-local-key-2026
+problem_storage_globs:
+  - /var/www/root/storage/dmoj/problems/*
+runtime:
+  python3: /usr/bin/python3
+  g++: /usr/bin/g++
+  gcc: /usr/bin/gcc
+# Chỉ bật executor có sẵn trên máy (tránh OBJC/JAVA lỗi cấu hình)
+extra_fs: {}

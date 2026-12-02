@@ -1,0 +1,49 @@
+# Bí mật
+.env
+*.key
+*.pem
+
+# Dữ liệu người dùng (không commit)
+storage/uploads/
+storage/lessons/
+storage/dmoj/problems/
+storage/dmoj/packages/
+storage/convert/queue/
+storage/convert/done/
+storage/convert/profile/
+storage/tmp/
+storage/cv/
+data/
+
+# Hệ thống
+*.log
+.DS_Store
+vendor/
+
+# Bản sao lưu
+*.bak
+*.bak.php
+
+# ===== DMOJ site + judge (clone riêng, không commit) =====
+dmoj/site/
+dmoj/site-venv/
+dmoj/judge-server/
+dmoj/media/
+dmoj/static/
+dmoj/logs/
+dmoj/run/
+
+# ===== AI sinh tài liệu & tệp người dùng gửi =====
+storage/ai/generated/
+storage/ai/uploads/
+storage/logs/
+storage/images/
+storage/judge/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Video template cũ (nặng, không cần cho hub)
+assets/images/video/
+assets/fonts/

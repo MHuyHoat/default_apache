@@ -1,0 +1,67 @@
+# ============================================================
+#  Hub Giáo viên Tin học — app + PostgreSQL (hub)
+#
+#  DMOJ site chạy RIÊNG (không nằm trong compose này):
+#    sudo bin/dmoj-setup.sh     # cài lần đầu
+#    sudo bin/dmoj-start.sh     # bật/tắt
+#  Hub kết nối tới DMOJ qua DMOJ_SITE_URL + DMOJ_DB_*
+#
+#    cp .env.example .env       # đặt mật khẩu
+#    docker compose up -d --build
+# ============================================================
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    container_name: hub-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hub
+      POSTGRES_USER: hub_app
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?cần đặt DB_PASSWORD trong .env}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    volumes:
+      - hub_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hub_app -d hub"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    ports:
+      - "127.0.0.1:5433:5432"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hub-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: hub
+      DB_USER: hub_app
+      DB_PASSWORD: ${DB_PASSWORD:?cần đặt DB_PASSWORD trong .env}
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
+      APP_DEBUG: ${APP_DEBUG:-0}
+      # DMOJ site chạy ở host; hub đọc DB DMOJ để thống kê
+      DMOJ_SITE_URL: ${DMOJ_SITE_URL:-http://host.docker.internal:8081}
+      DMOJ_DB_HOST: ${DMOJ_DB_HOST:-host.docker.internal}
+      DMOJ_DB_PORT: ${DMOJ_DB_PORT:-5432}
+      DMOJ_DB_NAME: ${DMOJ_DB_NAME:-dmoj}
+      DMOJ_DB_USER: ${DMOJ_DB_USER:-dmoj}
+      DMOJ_DB_PASSWORD: ${DMOJ_DB_PASSWORD:-dmoj_secure_2026}
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8080:80"
+    volumes:
+      - hub_storage:/var/www/html/storage
+
+volumes:
+  hub_pgdata:
+  hub_storage:

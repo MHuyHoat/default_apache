@@ -1,0 +1,23 @@
+RewriteEngine On
+RewriteBase /
+
+Options -Indexes
+DirectorySlash Off
+
+# /dmoj là route của hub, không phải thư mục dmoj/ trên đĩa
+RewriteRule ^dmoj$ index.php [L]
+
+# Chặn file nhạy cảm
+<FilesMatch "(^\.env|^\.git|\.sqlite$|\.sql$|\.bak$|composer\.(json|lock)$)">
+    Require all denied
+</FilesMatch>
+
+# Chặn thư mục nội bộ (không chặn vendor vì cần nạp thư viện)
+RewriteRule ^(config|data|bin|docs|docker)/ - [F,L]
+RewriteRule ^storage/(?!cv/) - [F,L]
+RewriteRule ^(Dockerfile|docker-compose\.yml|README\.md|GEMINI\.md)$ - [F,L]
+
+# Front controller
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

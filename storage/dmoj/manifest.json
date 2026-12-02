@@ -1,0 +1,2355 @@
+[
+  {
+    "code": "HELLO",
+    "title": "Xin chào",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 3,
+    "tests": 4,
+    "samples": 1,
+    "statement": "In ra dòng chữ: Xin chao DMOJ",
+    "input_spec": "Không có dữ liệu vào.",
+    "output_spec": "Một dòng duy nhất.",
+    "sample_io": [
+      {
+        "in": "",
+        "out": "Xin chao DMOJ"
+      }
+    ],
+    "package": "packages/HELLO.dmoj.zip"
+  },
+  {
+    "code": "TONG2SO",
+    "title": "Tổng hai số",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho hai số nguyên a, b. Tính a + b.",
+    "input_spec": "Một dòng gồm hai số nguyên a, b (|a|,|b| ≤ 10^9).",
+    "output_spec": "Một số nguyên là tổng a + b.",
+    "sample_io": [
+      {
+        "in": "1 2",
+        "out": "3"
+      }
+    ],
+    "package": "packages/TONG2SO.dmoj.zip"
+  },
+  {
+    "code": "HIEU2SO",
+    "title": "Hiệu hai số",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho hai số nguyên a, b. Tính a − b.",
+    "input_spec": "Một dòng gồm hai số nguyên.",
+    "output_spec": "Một số nguyên là hiệu a − b.",
+    "sample_io": [
+      {
+        "in": "5 3",
+        "out": "2"
+      }
+    ],
+    "package": "packages/HIEU2SO.dmoj.zip"
+  },
+  {
+    "code": "TICH2SO",
+    "title": "Tích hai số",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho hai số nguyên a, b. Tính a × b.",
+    "input_spec": "Một dòng gồm a, b (|a|,|b| ≤ 10^9).",
+    "output_spec": "Một số nguyên là tích.",
+    "sample_io": [
+      {
+        "in": "4 5",
+        "out": "20"
+      }
+    ],
+    "package": "packages/TICH2SO.dmoj.zip"
+  },
+  {
+    "code": "THUONGDU",
+    "title": "Phép chia có dư",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho hai số nguyên dương a, b. In thương nguyên và số dư của a chia b.",
+    "input_spec": "Một dòng gồm a, b (1 ≤ b ≤ a ≤ 10^9).",
+    "output_spec": "Hai số: thương, số dư.",
+    "sample_io": [
+      {
+        "in": "17 5",
+        "out": "3 2"
+      }
+    ],
+    "package": "packages/THUONGDU.dmoj.zip"
+  },
+  {
+    "code": "CHUVI",
+    "title": "Chu vi và diện tích hình chữ nhật",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho chiều dài a, chiều rộng b. Tính chu vi và diện tích.",
+    "input_spec": "Một dòng gồm a, b (1 ≤ a, b ≤ 10^6).",
+    "output_spec": "Chu vi, diện tích.",
+    "sample_io": [
+      {
+        "in": "4 3",
+        "out": "14 12"
+      }
+    ],
+    "package": "packages/CHUVI.dmoj.zip"
+  },
+  {
+    "code": "DOIGIAY",
+    "title": "Đổi giây",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho số giây t. Đổi sang dạng giờ:phút:giây.",
+    "input_spec": "Một số nguyên t (0 ≤ t ≤ 10^6).",
+    "output_spec": "Dạng h:m:s.",
+    "sample_io": [
+      {
+        "in": "3661",
+        "out": "1:1:1"
+      }
+    ],
+    "package": "packages/DOIGIAY.dmoj.zip"
+  },
+  {
+    "code": "SODAO",
+    "title": "Số đảo ngược",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho số nguyên dương n. In số đảo ngược (bỏ số 0 vô nghĩa ở đầu).",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^9).",
+    "output_spec": "Số đảo ngược.",
+    "sample_io": [
+      {
+        "in": "12345",
+        "out": "54321"
+      },
+      {
+        "in": "1200",
+        "out": "21"
+      }
+    ],
+    "package": "packages/SODAO.dmoj.zip"
+  },
+  {
+    "code": "TONGCHUSO",
+    "title": "Tổng các chữ số",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho số nguyên dương n. Tính tổng các chữ số.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^18).",
+    "output_spec": "Tổng các chữ số.",
+    "sample_io": [
+      {
+        "in": "1234",
+        "out": "10"
+      }
+    ],
+    "package": "packages/TONGCHUSO.dmoj.zip"
+  },
+  {
+    "code": "DEMCHUSO",
+    "title": "Đếm số chữ số",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho số nguyên dương n. Đếm số chữ số.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^18).",
+    "output_spec": "Số chữ số.",
+    "sample_io": [
+      {
+        "in": "987654",
+        "out": "6"
+      }
+    ],
+    "package": "packages/DEMCHUSO.dmoj.zip"
+  },
+  {
+    "code": "TONGDEN",
+    "title": "Tổng từ 1 đến n",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Tính 1 + 2 + ... + n.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^9).",
+    "output_spec": "Tổng cần tính.",
+    "sample_io": [
+      {
+        "in": "10",
+        "out": "55"
+      }
+    ],
+    "package": "packages/TONGDEN.dmoj.zip"
+  },
+  {
+    "code": "DTHT",
+    "title": "Diện tích hình tròn",
+    "topic": "Nhập xuất",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho bán kính r. Tính diện tích hình tròn, 3 chữ số thập phân (π = 3.14159).",
+    "input_spec": "Số thực r (0 < r ≤ 1000).",
+    "output_spec": "Diện tích, 3 chữ số thập phân.",
+    "sample_io": [
+      {
+        "in": "2",
+        "out": "12.566"
+      }
+    ],
+    "package": "packages/DTHT.dmoj.zip"
+  },
+  {
+    "code": "CHANLE",
+    "title": "Chẵn hay lẻ",
+    "topic": "Rẽ nhánh",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho n. In \"CHAN\" nếu chẵn, ngược lại \"LE\".",
+    "input_spec": "Một số nguyên n (|n| ≤ 10^9).",
+    "output_spec": "CHAN hoặc LE.",
+    "sample_io": [
+      {
+        "in": "4",
+        "out": "CHAN"
+      },
+      {
+        "in": "7",
+        "out": "LE"
+      }
+    ],
+    "package": "packages/CHANLE.dmoj.zip"
+  },
+  {
+    "code": "MAX3SO",
+    "title": "Số lớn nhất trong ba số",
+    "topic": "Rẽ nhánh",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho ba số nguyên a, b, c. In số lớn nhất.",
+    "input_spec": "Một dòng gồm ba số nguyên.",
+    "output_spec": "Số lớn nhất.",
+    "sample_io": [
+      {
+        "in": "1 5 3",
+        "out": "5"
+      }
+    ],
+    "package": "packages/MAX3SO.dmoj.zip"
+  },
+  {
+    "code": "SAPXEP3SO",
+    "title": "Sắp xếp ba số",
+    "topic": "Rẽ nhánh",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho ba số nguyên. In theo thứ tự tăng dần.",
+    "input_spec": "Một dòng gồm ba số nguyên.",
+    "output_spec": "Ba số tăng dần.",
+    "sample_io": [
+      {
+        "in": "3 1 2",
+        "out": "1 2 3"
+      }
+    ],
+    "package": "packages/SAPXEP3SO.dmoj.zip"
+  },
+  {
+    "code": "TAMGIAC",
+    "title": "Kiểm tra tam giác",
+    "topic": "Rẽ nhánh",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho ba số nguyên dương. In \"CO\" nếu là ba cạnh tam giác, ngược lại \"KHONG\".",
+    "input_spec": "Một dòng gồm a, b, c (1 ≤ a,b,c ≤ 10^6).",
+    "output_spec": "CO hoặc KHONG.",
+    "sample_io": [
+      {
+        "in": "3 4 5",
+        "out": "CO"
+      },
+      {
+        "in": "1 2 10",
+        "out": "KHONG"
+      }
+    ],
+    "package": "packages/TAMGIAC.dmoj.zip"
+  },
+  {
+    "code": "NAMNHUAN",
+    "title": "Năm nhuận",
+    "topic": "Rẽ nhánh",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 18,
+    "samples": 3,
+    "statement": "Cho năm y. In \"NHUAN\" nếu là năm nhuận, ngược lại \"THUONG\".\nNăm nhuận: chia hết cho 4 nhưng không chia hết cho 100, hoặc chia hết cho 400.",
+    "input_spec": "Một số nguyên y (1 ≤ y ≤ 10^6).",
+    "output_spec": "NHUAN hoặc THUONG.",
+    "sample_io": [
+      {
+        "in": "2024",
+        "out": "NHUAN"
+      },
+      {
+        "in": "1900",
+        "out": "THUONG"
+      },
+      {
+        "in": "2000",
+        "out": "NHUAN"
+      }
+    ],
+    "package": "packages/NAMNHUAN.dmoj.zip"
+  },
+  {
+    "code": "XEPLOAI",
+    "title": "Xếp loại học lực",
+    "topic": "Rẽ nhánh",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 18,
+    "samples": 3,
+    "statement": "Cho điểm trung bình d. Xếp loại:\nd ≥ 8.0 GIOI\n6.5 ≤ d < 8.0 KHA\n5.0 ≤ d < 6.5 TRUNGBINH\nd < 5.0 YEU",
+    "input_spec": "Số thực d (0 ≤ d ≤ 10).",
+    "output_spec": "Một trong bốn chuỗi xếp loại.",
+    "sample_io": [
+      {
+        "in": "8.5",
+        "out": "GIOI"
+      },
+      {
+        "in": "7.0",
+        "out": "KHA"
+      },
+      {
+        "in": "4.0",
+        "out": "YEU"
+      }
+    ],
+    "package": "packages/XEPLOAI.dmoj.zip"
+  },
+  {
+    "code": "PHUONGT",
+    "title": "Phương trình bậc nhất",
+    "topic": "Rẽ nhánh",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 18,
+    "samples": 3,
+    "statement": "Giải ax + b = 0. In \"VN\" nếu vô nghiệm, \"VSN\" nếu vô số nghiệm, ngược lại in nghiệm với 2 chữ số thập phân.",
+    "input_spec": "Một dòng gồm a, b.",
+    "output_spec": "Kết quả theo mô tả.",
+    "sample_io": [
+      {
+        "in": "2 4",
+        "out": "-2.00"
+      },
+      {
+        "in": "0 0",
+        "out": "VSN"
+      },
+      {
+        "in": "0 5",
+        "out": "VN"
+      }
+    ],
+    "package": "packages/PHUONGT.dmoj.zip"
+  },
+  {
+    "code": "SOPHUONG",
+    "title": "Số chính phương",
+    "topic": "Rẽ nhánh",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho n. In \"CO\" nếu là số chính phương, ngược lại \"KHONG\".",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^12).",
+    "output_spec": "CO hoặc KHONG.",
+    "sample_io": [
+      {
+        "in": "16",
+        "out": "CO"
+      },
+      {
+        "in": "20",
+        "out": "KHONG"
+      }
+    ],
+    "package": "packages/SOPHUONG.dmoj.zip"
+  },
+  {
+    "code": "DAU",
+    "title": "Dấu của số",
+    "topic": "Rẽ nhánh",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho n khác 0. In \"AM\" nếu âm, \"DUONG\" nếu dương.",
+    "input_spec": "Một số nguyên n (−10^9 ≤ n ≤ 10^9, n ≠ 0).",
+    "output_spec": "AM hoặc DUONG.",
+    "sample_io": [
+      {
+        "in": "-5",
+        "out": "AM"
+      },
+      {
+        "in": "7",
+        "out": "DUONG"
+      }
+    ],
+    "package": "packages/DAU.dmoj.zip"
+  },
+  {
+    "code": "MAXABS",
+    "title": "Số có trị tuyệt đối lớn hơn",
+    "topic": "Rẽ nhánh",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho a, b. In số có trị tuyệt đối lớn hơn (bằng nhau thì in a).",
+    "input_spec": "Một dòng gồm a, b.",
+    "output_spec": "Số thỏa mãn.",
+    "sample_io": [
+      {
+        "in": "-7 3",
+        "out": "-7"
+      }
+    ],
+    "package": "packages/MAXABS.dmoj.zip"
+  },
+  {
+    "code": "TONG_ABS",
+    "title": "Tổng trị tuyệt đối",
+    "topic": "Rẽ nhánh",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho ba số nguyên. Tính tổng trị tuyệt đối.",
+    "input_spec": "Một dòng gồm a, b, c.",
+    "output_spec": "Tổng trị tuyệt đối.",
+    "sample_io": [
+      {
+        "in": "-1 2 -3",
+        "out": "6"
+      }
+    ],
+    "package": "packages/TONG_ABS.dmoj.zip"
+  },
+  {
+    "code": "SNT_NHO_HON",
+    "title": "Số nguyên tố nhỏ nhất lớn hơn n",
+    "topic": "Rẽ nhánh",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Tìm số nguyên tố nhỏ nhất lớn hơn n.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^6).",
+    "output_spec": "Số nguyên tố cần tìm.",
+    "sample_io": [
+      {
+        "in": "8",
+        "out": "11"
+      }
+    ],
+    "package": "packages/SNT_NHO_HON.dmoj.zip"
+  },
+  {
+    "code": "BON_SO_MAX",
+    "title": "Tổng ba số lớn nhất",
+    "topic": "Rẽ nhánh",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho bốn số nguyên. In tổng của ba số lớn nhất.",
+    "input_spec": "Một dòng gồm bốn số nguyên (|a_i| ≤ 10^9).",
+    "output_spec": "Tổng ba số lớn nhất.",
+    "sample_io": [
+      {
+        "in": "1 2 3 4",
+        "out": "9"
+      }
+    ],
+    "package": "packages/BON_SO_MAX.dmoj.zip"
+  },
+  {
+    "code": "DEMUOC",
+    "title": "Đếm ước số",
+    "topic": "Vòng lặp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Đếm số ước dương của n.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^12).",
+    "output_spec": "Số ước dương.",
+    "sample_io": [
+      {
+        "in": "12",
+        "out": "6"
+      }
+    ],
+    "package": "packages/DEMUOC.dmoj.zip"
+  },
+  {
+    "code": "LIETKEUOC",
+    "title": "Liệt kê ước số",
+    "topic": "Vòng lặp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. In tất cả ước dương tăng dần.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^5).",
+    "output_spec": "Các ước cách nhau bởi dấu cách.",
+    "sample_io": [
+      {
+        "in": "12",
+        "out": "1 2 3 4 6 12"
+      }
+    ],
+    "package": "packages/LIETKEUOC.dmoj.zip"
+  },
+  {
+    "code": "GIAITHUA",
+    "title": "Giai thừa",
+    "topic": "Vòng lặp",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho n (0 ≤ n ≤ 12). Tính n!, quy ước 0! = 1.",
+    "input_spec": "Một số nguyên n (0 ≤ n ≤ 12).",
+    "output_spec": "Giá trị n!.",
+    "sample_io": [
+      {
+        "in": "5",
+        "out": "120"
+      },
+      {
+        "in": "0",
+        "out": "1"
+      }
+    ],
+    "package": "packages/GIAITHUA.dmoj.zip"
+  },
+  {
+    "code": "TONGNGHICHDAO",
+    "title": "Tổng nghịch đảo",
+    "topic": "Vòng lặp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Tính S = 1 + 1/2 + ... + 1/n, in 4 chữ số thập phân.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^5).",
+    "output_spec": "Giá trị S.",
+    "sample_io": [
+      {
+        "in": "3",
+        "out": "1.8333"
+      }
+    ],
+    "package": "packages/TONGNGHICHDAO.dmoj.zip"
+  },
+  {
+    "code": "FIBO",
+    "title": "Số Fibonacci thứ n",
+    "topic": "Vòng lặp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "F(0)=0, F(1)=1, F(n)=F(n−1)+F(n−2). In F(n).",
+    "input_spec": "Một số nguyên n (0 ≤ n ≤ 90).",
+    "output_spec": "Số Fibonacci thứ n.",
+    "sample_io": [
+      {
+        "in": "10",
+        "out": "55"
+      }
+    ],
+    "package": "packages/FIBO.dmoj.zip"
+  },
+  {
+    "code": "BCNN",
+    "title": "Bội số chung nhỏ nhất",
+    "topic": "Vòng lặp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho a, b nguyên dương. Tính BCNN(a, b).",
+    "input_spec": "Một dòng gồm a, b (1 ≤ a, b ≤ 10^9).",
+    "output_spec": "BCNN.",
+    "sample_io": [
+      {
+        "in": "4 6",
+        "out": "12"
+      }
+    ],
+    "package": "packages/BCNN.dmoj.zip"
+  },
+  {
+    "code": "UCLN",
+    "title": "Ước chung lớn nhất",
+    "topic": "Vòng lặp",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho a, b nguyên dương. Tính UCLN.",
+    "input_spec": "Một dòng gồm a, b (1 ≤ a, b ≤ 10^9).",
+    "output_spec": "UCLN(a, b).",
+    "sample_io": [
+      {
+        "in": "12 18",
+        "out": "6"
+      }
+    ],
+    "package": "packages/UCLN.dmoj.zip"
+  },
+  {
+    "code": "TONGLE",
+    "title": "Tổng các số lẻ",
+    "topic": "Vòng lặp",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Tính tổng các số lẻ trong [1, n].",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^6).",
+    "output_spec": "Tổng các số lẻ.",
+    "sample_io": [
+      {
+        "in": "7",
+        "out": "16"
+      }
+    ],
+    "package": "packages/TONGLE.dmoj.zip"
+  },
+  {
+    "code": "TONGUOC",
+    "title": "Tổng các ước",
+    "topic": "Vòng lặp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Tính tổng các ước dương.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^9).",
+    "output_spec": "Tổng các ước.",
+    "sample_io": [
+      {
+        "in": "12",
+        "out": "28"
+      }
+    ],
+    "package": "packages/TONGUOC.dmoj.zip"
+  },
+  {
+    "code": "DEM0_GIAITHUA",
+    "title": "Chữ số 0 tận cùng của n!",
+    "topic": "Vòng lặp",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho n. Đếm số chữ số 0 tận cùng của n! (không cần tính n!).",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^9).",
+    "output_spec": "Số chữ số 0 tận cùng.",
+    "sample_io": [
+      {
+        "in": "10",
+        "out": "2"
+      },
+      {
+        "in": "25",
+        "out": "6"
+      }
+    ],
+    "package": "packages/DEM0_GIAITHUA.dmoj.zip"
+  },
+  {
+    "code": "SOHT",
+    "title": "Số hoàn hảo",
+    "topic": "Vòng lặp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Số hoàn hảo bằng tổng các ước dương nhỏ hơn nó. In \"CO\" nếu n hoàn hảo, ngược lại \"KHONG\".",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^7).",
+    "output_spec": "CO hoặc KHONG.",
+    "sample_io": [
+      {
+        "in": "6",
+        "out": "CO"
+      },
+      {
+        "in": "12",
+        "out": "KHONG"
+      }
+    ],
+    "package": "packages/SOHT.dmoj.zip"
+  },
+  {
+    "code": "BANGCUUCHUONG",
+    "title": "Bảng cửu chương",
+    "topic": "Vòng lặp",
+    "difficulty": "easy",
+    "points": 6,
+    "tests": 7,
+    "samples": 1,
+    "statement": "Cho n (1..9). In 9 dòng dạng: n x i = tích.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 9).",
+    "output_spec": "9 dòng bảng cửu chương.",
+    "sample_io": [
+      {
+        "in": "2",
+        "out": "2 x 1 = 2\n2 x 2 = 4\n..."
+      }
+    ],
+    "package": "packages/BANGCUUCHUONG.dmoj.zip"
+  },
+  {
+    "code": "TONG_BINH_PHUONG",
+    "title": "Tổng bình phương",
+    "topic": "Vòng lặp",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Tính 1² + 2² + ... + n².",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^6).",
+    "output_spec": "Tổng bình phương.",
+    "sample_io": [
+      {
+        "in": "3",
+        "out": "14"
+      }
+    ],
+    "package": "packages/TONG_BINH_PHUONG.dmoj.zip"
+  },
+  {
+    "code": "CAP_SO",
+    "title": "Cặp số cộng",
+    "topic": "Vòng lặp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Đếm cặp (a, b) nguyên dương có a + b = n và a ≤ b.",
+    "input_spec": "Một số nguyên n (2 ≤ n ≤ 10^9).",
+    "output_spec": "Số cặp.",
+    "sample_io": [
+      {
+        "in": "5",
+        "out": "2"
+      }
+    ],
+    "package": "packages/CAP_SO.dmoj.zip"
+  },
+  {
+    "code": "MOD_POW",
+    "title": "Luỹ thừa modulo",
+    "topic": "Vòng lặp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Tính a^b mod 1000000007.",
+    "input_spec": "Một dòng gồm a, b (1 ≤ a ≤ 10^9, 0 ≤ b ≤ 10^9).",
+    "output_spec": "a^b mod 1000000007.",
+    "sample_io": [
+      {
+        "in": "2 10",
+        "out": "1024"
+      }
+    ],
+    "package": "packages/MOD_POW.dmoj.zip"
+  },
+  {
+    "code": "TONG_DEN_N2",
+    "title": "Tổng lập phương",
+    "topic": "Vòng lặp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Tính 1³ + 2³ + ... + n³.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^6).",
+    "output_spec": "Tổng lập phương.",
+    "sample_io": [
+      {
+        "in": "3",
+        "out": "36"
+      }
+    ],
+    "package": "packages/TONG_DEN_N2.dmoj.zip"
+  },
+  {
+    "code": "TONGDAY",
+    "title": "Tổng dãy số",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Tính tổng.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên (|a_i| ≤ 10^9).",
+    "output_spec": "Tổng của dãy.",
+    "sample_io": [
+      {
+        "in": "5\n1 2 3 4 5",
+        "out": "15"
+      }
+    ],
+    "package": "packages/TONGDAY.dmoj.zip"
+  },
+  {
+    "code": "MAXDAY",
+    "title": "Giá trị lớn nhất",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Tìm giá trị lớn nhất.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Giá trị lớn nhất.",
+    "sample_io": [
+      {
+        "in": "5\n3 1 9 2 7",
+        "out": "9"
+      }
+    ],
+    "package": "packages/MAXDAY.dmoj.zip"
+  },
+  {
+    "code": "MINDAY",
+    "title": "Giá trị nhỏ nhất",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Tìm giá trị nhỏ nhất.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Giá trị nhỏ nhất.",
+    "sample_io": [
+      {
+        "in": "4\n5 -2 8 1",
+        "out": "-2"
+      }
+    ],
+    "package": "packages/MINDAY.dmoj.zip"
+  },
+  {
+    "code": "TONGCHAN",
+    "title": "Tổng các số chẵn",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Tính tổng các phần tử chẵn.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Tổng các phần tử chẵn.",
+    "sample_io": [
+      {
+        "in": "5\n1 2 3 4 5",
+        "out": "6"
+      }
+    ],
+    "package": "packages/TONGCHAN.dmoj.zip"
+  },
+  {
+    "code": "DEMAM",
+    "title": "Đếm số âm",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Đếm số phần tử âm.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Số phần tử âm.",
+    "sample_io": [
+      {
+        "in": "5\n-1 2 -3 4 0",
+        "out": "2"
+      }
+    ],
+    "package": "packages/DEMAM.dmoj.zip"
+  },
+  {
+    "code": "DAONGUOC",
+    "title": "Đảo ngược dãy",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. In dãy ngược lại.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Dãy đảo ngược.",
+    "sample_io": [
+      {
+        "in": "3\n1 2 3",
+        "out": "3 2 1"
+      }
+    ],
+    "package": "packages/DAONGUOC.dmoj.zip"
+  },
+  {
+    "code": "SAPXEPDAY",
+    "title": "Sắp xếp tăng dần",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Sắp xếp tăng dần.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Dãy đã sắp xếp.",
+    "sample_io": [
+      {
+        "in": "5\n4 2 5 1 3",
+        "out": "1 2 3 4 5"
+      }
+    ],
+    "package": "packages/SAPXEPDAY.dmoj.zip"
+  },
+  {
+    "code": "TIMKIEM",
+    "title": "Đếm số lần xuất hiện",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên và x. Đếm số lần x xuất hiện.",
+    "input_spec": "Dòng 1: n và x.\nDòng 2: n số nguyên.",
+    "output_spec": "Số lần xuất hiện của x.",
+    "sample_io": [
+      {
+        "in": "5 3\n1 3 3 4 3",
+        "out": "3"
+      }
+    ],
+    "package": "packages/TIMKIEM.dmoj.zip"
+  },
+  {
+    "code": "MAX2",
+    "title": "Hai giá trị lớn nhất",
+    "topic": "Mảng",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên (n ≥ 2). In hai giá trị lớn nhất giảm dần.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Hai số lớn nhất.",
+    "sample_io": [
+      {
+        "in": "5\n3 9 1 9 2",
+        "out": "9 9"
+      }
+    ],
+    "package": "packages/MAX2.dmoj.zip"
+  },
+  {
+    "code": "TRUNGVI",
+    "title": "Trung vị",
+    "topic": "Mảng",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên với n lẻ. In trung vị.",
+    "input_spec": "Dòng 1: n (lẻ).\nDòng 2: n số nguyên.",
+    "output_spec": "Trung vị.",
+    "sample_io": [
+      {
+        "in": "5\n5 1 3 2 4",
+        "out": "3"
+      }
+    ],
+    "package": "packages/TRUNGVI.dmoj.zip"
+  },
+  {
+    "code": "PREFIXSUM",
+    "title": "Tổng đoạn con",
+    "topic": "Mảng",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy và q truy vấn (l, r). In tổng a[l..r] (1-based).",
+    "input_spec": "Dòng 1: n và q.\nDòng 2: n số nguyên.\nq dòng: l r (1 ≤ l ≤ r ≤ n).",
+    "output_spec": "Mỗi truy vấn in tổng một dòng.",
+    "sample_io": [
+      {
+        "in": "5 2\n1 2 3 4 5\n1 3\n2 5",
+        "out": "6\n14"
+      }
+    ],
+    "package": "packages/PREFIXSUM.dmoj.zip"
+  },
+  {
+    "code": "DEMCAP",
+    "title": "Đếm cặp bằng nhau",
+    "topic": "Mảng",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên (0 ≤ a_i ≤ 100). Đếm cặp i < j với a[i] = a[j].",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Số cặp bằng nhau.",
+    "sample_io": [
+      {
+        "in": "4\n1 2 1 1",
+        "out": "3"
+      }
+    ],
+    "package": "packages/DEMCAP.dmoj.zip"
+  },
+  {
+    "code": "LIENKE",
+    "title": "Cặp liên tiếp khác nhau",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Đếm số vị trí i mà a[i] khác a[i+1].",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Số cặp liên tiếp khác nhau.",
+    "sample_io": [
+      {
+        "in": "5\n1 2 2 3 3",
+        "out": "2"
+      }
+    ],
+    "package": "packages/LIENKE.dmoj.zip"
+  },
+  {
+    "code": "XOA0",
+    "title": "Bỏ số 0",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy. In lại dãy sau khi bỏ các phần tử bằng 0.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Dãy sau khi bỏ số 0.",
+    "sample_io": [
+      {
+        "in": "5\n0 1 0 2 0",
+        "out": "1 2"
+      }
+    ],
+    "package": "packages/XOA0.dmoj.zip"
+  },
+  {
+    "code": "TONGTIENTO",
+    "title": "Tổng tiền tố",
+    "topic": "Mảng",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. In dãy tổng tiền tố b[i] = a[1] + ... + a[i].",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Dãy tổng tiền tố.",
+    "sample_io": [
+      {
+        "in": "4\n1 2 3 4",
+        "out": "1 3 6 10"
+      }
+    ],
+    "package": "packages/TONGTIENTO.dmoj.zip"
+  },
+  {
+    "code": "DICHUYEN",
+    "title": "Dịch trái k vị trí",
+    "topic": "Mảng",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên và k. Dịch trái k vị trí.",
+    "input_spec": "Dòng 1: n và k (0 ≤ k ≤ 10^9).\nDòng 2: n số nguyên.",
+    "output_spec": "Dãy sau khi dịch.",
+    "sample_io": [
+      {
+        "in": "5 2\n1 2 3 4 5",
+        "out": "3 4 5 1 2"
+      }
+    ],
+    "package": "packages/DICHUYEN.dmoj.zip"
+  },
+  {
+    "code": "SOKHACNHAU",
+    "title": "Đếm giá trị khác nhau",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Đếm số giá trị phân biệt.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Số giá trị phân biệt.",
+    "sample_io": [
+      {
+        "in": "5\n1 2 2 3 3",
+        "out": "3"
+      }
+    ],
+    "package": "packages/SOKHACNHAU.dmoj.zip"
+  },
+  {
+    "code": "LON_HON_PHAI",
+    "title": "Lớn hơn mọi phần tử bên phải",
+    "topic": "Mảng",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy. In các phần tử lớn hơn mọi phần tử đứng sau nó, theo thứ tự xuất hiện.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Các phần tử thỏa mãn.",
+    "sample_io": [
+      {
+        "in": "5\n5 3 4 1 2",
+        "out": "5 4 2"
+      }
+    ],
+    "package": "packages/LON_HON_PHAI.dmoj.zip"
+  },
+  {
+    "code": "CONG_DAI",
+    "title": "Đoạn con tăng dài nhất",
+    "topic": "Mảng",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy. In độ dài đoạn con liên tiếp tăng dài nhất (a[i] < a[i+1]).",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Độ dài lớn nhất.",
+    "sample_io": [
+      {
+        "in": "6\n1 2 2 3 4 1",
+        "out": "3"
+      }
+    ],
+    "package": "packages/CONG_DAI.dmoj.zip"
+  },
+  {
+    "code": "XOA_TRUNG",
+    "title": "Xoá phần tử trùng liên tiếp",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy. In lại dãy sau khi xoá các phần tử trùng liền kề.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Dãy sau khi xoá.",
+    "sample_io": [
+      {
+        "in": "6\n1 1 2 2 2 3",
+        "out": "1 2 3"
+      }
+    ],
+    "package": "packages/XOA_TRUNG.dmoj.zip"
+  },
+  {
+    "code": "CHUYENVI",
+    "title": "Hoán vị kế tiếp",
+    "topic": "Mảng",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho hoán vị của 1..n. In hoán vị kế tiếp theo từ điển, hoặc \"KHONG\" nếu đã cuối.",
+    "input_spec": "Dòng 1: n.\nDòng 2: hoán vị của 1..n.",
+    "output_spec": "Hoán vị kế tiếp hoặc KHONG.",
+    "sample_io": [
+      {
+        "in": "3\n1 2 3",
+        "out": "1 3 2"
+      },
+      {
+        "in": "3\n3 2 1",
+        "out": "KHONG"
+      }
+    ],
+    "package": "packages/CHUYENVI.dmoj.zip"
+  },
+  {
+    "code": "DEM_DOAN_CON",
+    "title": "Đếm đoạn con có tổng dương",
+    "topic": "Mảng",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Đếm số đoạn con liên tiếp có tổng dương.",
+    "input_spec": "Dòng 1: n (1 ≤ n ≤ 200).\nDòng 2: n số nguyên (|a_i| ≤ 100).",
+    "output_spec": "Số đoạn con có tổng > 0.",
+    "sample_io": [
+      {
+        "in": "3\n1 -1 1",
+        "out": "3"
+      }
+    ],
+    "package": "packages/DEM_DOAN_CON.dmoj.zip"
+  },
+  {
+    "code": "DEMKYTU",
+    "title": "Độ dài xâu",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho xâu s (không chứa dấu cách). In độ dài.",
+    "input_spec": "Một dòng chứa s (1 ≤ |s| ≤ 10^5).",
+    "output_spec": "Độ dài của s.",
+    "sample_io": [
+      {
+        "in": "hello",
+        "out": "5"
+      }
+    ],
+    "package": "packages/DEMKYTU.dmoj.zip"
+  },
+  {
+    "code": "DAOXAU",
+    "title": "Đảo ngược xâu",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho xâu s. In xâu đảo ngược.",
+    "input_spec": "Một dòng chứa s.",
+    "output_spec": "Xâu đảo ngược.",
+    "sample_io": [
+      {
+        "in": "abcde",
+        "out": "edcba"
+      }
+    ],
+    "package": "packages/DAOXAU.dmoj.zip"
+  },
+  {
+    "code": "DEMNGUYENAM",
+    "title": "Đếm nguyên âm",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho xâu chữ thường. Đếm số nguyên âm (a, e, i, o, u).",
+    "input_spec": "Một dòng chứa s.",
+    "output_spec": "Số nguyên âm.",
+    "sample_io": [
+      {
+        "in": "hello",
+        "out": "2"
+      }
+    ],
+    "package": "packages/DEMNGUYENAM.dmoj.zip"
+  },
+  {
+    "code": "PALINDROME",
+    "title": "Xâu đối xứng",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho s. In \"CO\" nếu là palindrome, ngược lại \"KHONG\".",
+    "input_spec": "Một dòng chứa s.",
+    "output_spec": "CO hoặc KHONG.",
+    "sample_io": [
+      {
+        "in": "radar",
+        "out": "CO"
+      },
+      {
+        "in": "abc",
+        "out": "KHONG"
+      }
+    ],
+    "package": "packages/PALINDROME.dmoj.zip"
+  },
+  {
+    "code": "CHUHOA",
+    "title": "Chuyển chữ hoa",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho s. In dạng chữ hoa.",
+    "input_spec": "Một dòng chứa s.",
+    "output_spec": "Xâu viết hoa.",
+    "sample_io": [
+      {
+        "in": "hello",
+        "out": "HELLO"
+      }
+    ],
+    "package": "packages/CHUHOA.dmoj.zip"
+  },
+  {
+    "code": "DEMTU",
+    "title": "Đếm số từ",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dòng văn bản, từ cách nhau bởi khoảng trắng. Đếm số từ.",
+    "input_spec": "Một dòng văn bản.",
+    "output_spec": "Số từ.",
+    "sample_io": [
+      {
+        "in": "hoc lap trinh python",
+        "out": "4"
+      }
+    ],
+    "package": "packages/DEMTU.dmoj.zip"
+  },
+  {
+    "code": "TANSUAT",
+    "title": "Ký tự xuất hiện nhiều nhất",
+    "topic": "Xâu",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho xâu chữ thường. In ký tự xuất hiện nhiều nhất và số lần.\nCùng tần suất thì chọn ký tự nhỏ hơn.",
+    "input_spec": "Một dòng chứa s.",
+    "output_spec": "Ký tự và số lần.",
+    "sample_io": [
+      {
+        "in": "aabbbcc",
+        "out": "b 3"
+      }
+    ],
+    "package": "packages/TANSUAT.dmoj.zip"
+  },
+  {
+    "code": "CHUANHOA",
+    "title": "Chuẩn hoá khoảng trắng",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Xoá khoảng trắng đầu/cuối và thu gọn khoảng trắng liền nhau thành một.",
+    "input_spec": "Một dòng văn bản.",
+    "output_spec": "Dòng đã chuẩn hoá.",
+    "sample_io": [
+      {
+        "in": "  hoc   lap  trinh  ",
+        "out": "hoc lap trinh"
+      }
+    ],
+    "package": "packages/CHUANHOA.dmoj.zip"
+  },
+  {
+    "code": "XAU_CON",
+    "title": "Kiểm tra xâu con",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho hai xâu a, b. In \"CO\" nếu b là xâu con của a, ngược lại \"KHONG\".",
+    "input_spec": "Dòng 1: a.\nDòng 2: b.",
+    "output_spec": "CO hoặc KHONG.",
+    "sample_io": [
+      {
+        "in": "abcdef\ncde",
+        "out": "CO"
+      }
+    ],
+    "package": "packages/XAU_CON.dmoj.zip"
+  },
+  {
+    "code": "VITRI_XAU_CON",
+    "title": "Vị trí xâu con",
+    "topic": "Xâu",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho a, b. In vị trí (1-based) lần xuất hiện đầu của b trong a, hoặc -1.",
+    "input_spec": "Dòng 1: a.\nDòng 2: b.",
+    "output_spec": "Vị trí hoặc -1.",
+    "sample_io": [
+      {
+        "in": "abcabc\nbc",
+        "out": "2"
+      }
+    ],
+    "package": "packages/VITRI_XAU_CON.dmoj.zip"
+  },
+  {
+    "code": "SO_SANH_HOA",
+    "title": "So sánh không phân biệt hoa thường",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho a, b. In \"BANG\" nếu bằng nhau bỏ qua hoa/thường, ngược lại \"KHAC\".",
+    "input_spec": "Dòng 1: a.\nDòng 2: b.",
+    "output_spec": "BANG hoặc KHAC.",
+    "sample_io": [
+      {
+        "in": "Hello\nhello",
+        "out": "BANG"
+      }
+    ],
+    "package": "packages/SO_SANH_HOA.dmoj.zip"
+  },
+  {
+    "code": "TONG_SO_TRONG_XAU",
+    "title": "Tổng chữ số trong xâu",
+    "topic": "Xâu",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho xâu có chữ cái và chữ số. Tính tổng các chữ số.",
+    "input_spec": "Một dòng chứa s.",
+    "output_spec": "Tổng các chữ số.",
+    "sample_io": [
+      {
+        "in": "a1b2c3",
+        "out": "6"
+      }
+    ],
+    "package": "packages/TONG_SO_TRONG_XAU.dmoj.zip"
+  },
+  {
+    "code": "NEN_XAU",
+    "title": "Nén xâu",
+    "topic": "Xâu",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Nén: gộp ký tự liền nhau giống nhau thành <ký tự><số lần>. Ví dụ aabccc → a2b1c3.",
+    "input_spec": "Một dòng chứa s (chữ thường).",
+    "output_spec": "Xâu đã nén.",
+    "sample_io": [
+      {
+        "in": "aabccc",
+        "out": "a2b1c3"
+      }
+    ],
+    "package": "packages/NEN_XAU.dmoj.zip"
+  },
+  {
+    "code": "HOANVI_XAU",
+    "title": "Hoán vị xâu",
+    "topic": "Xâu",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho a, b cùng độ dài. In \"CO\" nếu b là hoán vị của a, ngược lại \"KHONG\".",
+    "input_spec": "Dòng 1: a.\nDòng 2: b.",
+    "output_spec": "CO hoặc KHONG.",
+    "sample_io": [
+      {
+        "in": "abc\ncba",
+        "out": "CO"
+      }
+    ],
+    "package": "packages/HOANVI_XAU.dmoj.zip"
+  },
+  {
+    "code": "XAU_LON_NHAT",
+    "title": "Xâu lớn nhất từ điển",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n xâu. In xâu lớn nhất theo thứ tự từ điển.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n xâu cách nhau bởi dấu cách.",
+    "output_spec": "Xâu lớn nhất.",
+    "sample_io": [
+      {
+        "in": "3\nabc xyz abd",
+        "out": "xyz"
+      }
+    ],
+    "package": "packages/XAU_LON_NHAT.dmoj.zip"
+  },
+  {
+    "code": "TU_DAI_NHAT",
+    "title": "Từ dài nhất",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dòng văn bản. In từ dài nhất (cùng độ dài thì lấy từ đầu tiên).",
+    "input_spec": "Một dòng văn bản.",
+    "output_spec": "Từ dài nhất.",
+    "sample_io": [
+      {
+        "in": "hoc lap trinh python",
+        "out": "trinh"
+      }
+    ],
+    "package": "packages/TU_DAI_NHAT.dmoj.zip"
+  },
+  {
+    "code": "CHENH_LECH",
+    "title": "Đếm vị trí khác nhau",
+    "topic": "Xâu",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho a, b cùng độ dài. Đếm số vị trí khác nhau.",
+    "input_spec": "Dòng 1: a.\nDòng 2: b.",
+    "output_spec": "Số vị trí khác.",
+    "sample_io": [
+      {
+        "in": "abc\naxc",
+        "out": "1"
+      }
+    ],
+    "package": "packages/CHENH_LECH.dmoj.zip"
+  },
+  {
+    "code": "TONG_CHUSO_1",
+    "title": "Rút gọn về một chữ số",
+    "topic": "Xâu",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Lặp tính tổng các chữ số đến khi còn một chữ số.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^18).",
+    "output_spec": "Chữ số cuối cùng.",
+    "sample_io": [
+      {
+        "in": "9875",
+        "out": "2"
+      }
+    ],
+    "package": "packages/TONG_CHUSO_1.dmoj.zip"
+  },
+  {
+    "code": "DEM_TU_KHAC",
+    "title": "Đếm từ khác nhau",
+    "topic": "Xâu",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dòng văn bản chữ thường. Đếm số từ khác nhau (phân biệt).",
+    "input_spec": "Một dòng văn bản.",
+    "output_spec": "Số từ phân biệt.",
+    "sample_io": [
+      {
+        "in": "hoc lap trinh hoc",
+        "out": "3"
+      }
+    ],
+    "package": "packages/DEM_TU_KHAC.dmoj.zip"
+  },
+  {
+    "code": "SELECTION_SWAPS",
+    "title": "Sắp xếp chọn - đếm hoán đổi",
+    "topic": "Sắp xếp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy. Đếm số phép hoán đổi của selection sort khi sắp xếp tăng dần.",
+    "input_spec": "Dòng 1: n (1 ≤ n ≤ 1000).\nDòng 2: n số nguyên.",
+    "output_spec": "Số phép hoán đổi.",
+    "sample_io": [
+      {
+        "in": "5\n4 2 5 1 3",
+        "out": "3"
+      }
+    ],
+    "package": "packages/SELECTION_SWAPS.dmoj.zip"
+  },
+  {
+    "code": "BUBBLE_CMP",
+    "title": "Sắp xếp nổi bọt - đếm so sánh",
+    "topic": "Sắp xếp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Đếm số phép so sánh của bubble sort.",
+    "input_spec": "Dòng 1: n (1 ≤ n ≤ 300).\nDòng 2: n số nguyên.",
+    "output_spec": "Số phép so sánh.",
+    "sample_io": [
+      {
+        "in": "4\n3 1 2 4",
+        "out": "6"
+      }
+    ],
+    "package": "packages/BUBBLE_CMP.dmoj.zip"
+  },
+  {
+    "code": "TIMKIEM_NHIPHAN",
+    "title": "Tìm kiếm nhị phân",
+    "topic": "Tìm kiếm",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy tăng dần và x. In vị trí (1-based) của x, hoặc -1.",
+    "input_spec": "Dòng 1: n và x.\nDòng 2: n số nguyên tăng dần.",
+    "output_spec": "Vị trí của x hoặc -1.",
+    "sample_io": [
+      {
+        "in": "5 3\n1 2 3 4 5",
+        "out": "3"
+      }
+    ],
+    "package": "packages/TIMKIEM_NHIPHAN.dmoj.zip"
+  },
+  {
+    "code": "CAP_TONG_K",
+    "title": "Đếm cặp tổng bằng k",
+    "topic": "Sắp xếp",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy và k. Đếm cặp i < j với a[i] + a[j] = k.",
+    "input_spec": "Dòng 1: n và k.\nDòng 2: n số nguyên.",
+    "output_spec": "Số cặp.",
+    "sample_io": [
+      {
+        "in": "4 5\n1 4 2 3",
+        "out": "2"
+      }
+    ],
+    "package": "packages/CAP_TONG_K.dmoj.zip"
+  },
+  {
+    "code": "SAPXEP_TANSUAT",
+    "title": "Sắp xếp theo tần suất",
+    "topic": "Sắp xếp",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Sắp xếp giảm dần theo tần suất; cùng tần suất thì số nhỏ đứng trước.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Dãy sau khi sắp xếp.",
+    "sample_io": [
+      {
+        "in": "5\n4 4 1 1 2",
+        "out": "1 1 4 4 2"
+      }
+    ],
+    "package": "packages/SAPXEP_TANSUAT.dmoj.zip"
+  },
+  {
+    "code": "CHAN_TRUOC_LE",
+    "title": "Chẵn trước lẻ sau",
+    "topic": "Sắp xếp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Sắp xếp chẵn tăng dần trước, lẻ tăng dần sau.",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "Dãy sau khi sắp xếp.",
+    "sample_io": [
+      {
+        "in": "5\n3 2 1 4 5",
+        "out": "2 4 1 3 5"
+      }
+    ],
+    "package": "packages/CHAN_TRUOC_LE.dmoj.zip"
+  },
+  {
+    "code": "NHO_THU_K",
+    "title": "Phần tử nhỏ thứ k",
+    "topic": "Sắp xếp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy và k. In phần tử nhỏ thứ k (tính cả trùng lặp).",
+    "input_spec": "Dòng 1: n và k (1 ≤ k ≤ n).\nDòng 2: n số nguyên.",
+    "output_spec": "Giá trị cần tìm.",
+    "sample_io": [
+      {
+        "in": "5 2\n5 1 3 2 4",
+        "out": "2"
+      }
+    ],
+    "package": "packages/NHO_THU_K.dmoj.zip"
+  },
+  {
+    "code": "TRUNGVI_GHEP",
+    "title": "Trung vị hai dãy gộp",
+    "topic": "Sắp xếp",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho a (n phần tử) và b (m phần tử), n + m lẻ. In trung vị dãy gộp.",
+    "input_spec": "Dòng 1: n và m.\nDòng 2: n số nguyên.\nDòng 3: m số nguyên.",
+    "output_spec": "Trung vị.",
+    "sample_io": [
+      {
+        "in": "3 2\n1 3 5\n2 4",
+        "out": "3"
+      }
+    ],
+    "package": "packages/TRUNGVI_GHEP.dmoj.zip"
+  },
+  {
+    "code": "SNT",
+    "title": "Kiểm tra số nguyên tố",
+    "topic": "Số học",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 18,
+    "samples": 3,
+    "statement": "In \"CO\" nếu n nguyên tố, ngược lại \"KHONG\".",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^12).",
+    "output_spec": "CO hoặc KHONG.",
+    "sample_io": [
+      {
+        "in": "7",
+        "out": "CO"
+      },
+      {
+        "in": "9",
+        "out": "KHONG"
+      },
+      {
+        "in": "1",
+        "out": "KHONG"
+      }
+    ],
+    "package": "packages/SNT.dmoj.zip"
+  },
+  {
+    "code": "LIETKE_SNT",
+    "title": "Liệt kê số nguyên tố",
+    "topic": "Số học",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. In các số nguyên tố ≤ n.",
+    "input_spec": "Một số nguyên n (2 ≤ n ≤ 10^6).",
+    "output_spec": "Các số nguyên tố ≤ n.",
+    "sample_io": [
+      {
+        "in": "10",
+        "out": "2 3 5 7"
+      }
+    ],
+    "package": "packages/LIETKE_SNT.dmoj.zip"
+  },
+  {
+    "code": "PHANTICH",
+    "title": "Phân tích thừa số nguyên tố",
+    "topic": "Số học",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n > 1. In các thừa số nguyên tố tăng dần.",
+    "input_spec": "Một số nguyên n (2 ≤ n ≤ 10^12).",
+    "output_spec": "Các thừa số nguyên tố.",
+    "sample_io": [
+      {
+        "in": "12",
+        "out": "2 2 3"
+      }
+    ],
+    "package": "packages/PHANTICH.dmoj.zip"
+  },
+  {
+    "code": "DEM_DIVISOR_LE",
+    "title": "Đếm ước lẻ",
+    "topic": "Số học",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Đếm số ước dương là số lẻ của n.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^9).",
+    "output_spec": "Số ước lẻ.",
+    "sample_io": [
+      {
+        "in": "12",
+        "out": "2"
+      }
+    ],
+    "package": "packages/DEM_DIVISOR_LE.dmoj.zip"
+  },
+  {
+    "code": "TONG_SNT_DOAN",
+    "title": "Tổng số nguyên tố trong đoạn",
+    "topic": "Số học",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho l, r. Tính tổng các số nguyên tố trong [l, r].",
+    "input_spec": "Một dòng gồm l, r (1 ≤ l ≤ r ≤ 10^6).",
+    "output_spec": "Tổng các số nguyên tố.",
+    "sample_io": [
+      {
+        "in": "1 10",
+        "out": "17"
+      }
+    ],
+    "package": "packages/TONG_SNT_DOAN.dmoj.zip"
+  },
+  {
+    "code": "SODEP3",
+    "title": "Tổng chữ số chia hết cho 3",
+    "topic": "Số học",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho n. In \"CO\" nếu tổng chữ số chia hết cho 3, ngược lại \"KHONG\".",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^18).",
+    "output_spec": "CO hoặc KHONG.",
+    "sample_io": [
+      {
+        "in": "123",
+        "out": "CO"
+      },
+      {
+        "in": "124",
+        "out": "KHONG"
+      }
+    ],
+    "package": "packages/SODEP3.dmoj.zip"
+  },
+  {
+    "code": "BAC_THANG",
+    "title": "Bậc thang",
+    "topic": "Số học",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cầu thang n bậc, mỗi bước 1 hoặc 2 bậc. Đếm số cách lên hết, modulo 10^9+7.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^6).",
+    "output_spec": "Số cách modulo 10^9+7.",
+    "sample_io": [
+      {
+        "in": "3",
+        "out": "3"
+      },
+      {
+        "in": "4",
+        "out": "5"
+      }
+    ],
+    "package": "packages/BAC_THANG.dmoj.zip"
+  },
+  {
+    "code": "CHIA_HET_15",
+    "title": "Chia hết cho 15",
+    "topic": "Số học",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Đếm các số trong [1, n] chia hết cho cả 3 và 5.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^9).",
+    "output_spec": "Số lượng.",
+    "sample_io": [
+      {
+        "in": "30",
+        "out": "2"
+      }
+    ],
+    "package": "packages/CHIA_HET_15.dmoj.zip"
+  },
+  {
+    "code": "TONG_UOC_CHAN",
+    "title": "Tổng ước chẵn",
+    "topic": "Số học",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Tính tổng các ước dương là số chẵn của n.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^6).",
+    "output_spec": "Tổng các ước chẵn.",
+    "sample_io": [
+      {
+        "in": "12",
+        "out": "20"
+      }
+    ],
+    "package": "packages/TONG_UOC_CHAN.dmoj.zip"
+  },
+  {
+    "code": "SO_MAY_MAN",
+    "title": "Số may mắn",
+    "topic": "Số học",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Số may mắn chỉ gồm các chữ số 4 và 7. Cho n, đếm các số may mắn ≤ n.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^9).",
+    "output_spec": "Số lượng số may mắn ≤ n.",
+    "sample_io": [
+      {
+        "in": "50",
+        "out": "2"
+      },
+      {
+        "in": "500",
+        "out": "6"
+      }
+    ],
+    "package": "packages/SO_MAY_MAN.dmoj.zip"
+  },
+  {
+    "code": "TICH_UOC",
+    "title": "Tích các ước",
+    "topic": "Số học",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n. Tính tích các ước dương của n, modulo 10^9+7.",
+    "input_spec": "Một số nguyên n (1 ≤ n ≤ 10^6).",
+    "output_spec": "Tích các ước mod 10^9+7.",
+    "sample_io": [
+      {
+        "in": "12",
+        "out": "1728"
+      }
+    ],
+    "package": "packages/TICH_UOC.dmoj.zip"
+  },
+  {
+    "code": "LIS",
+    "title": "Dãy con tăng dài nhất",
+    "topic": "Quy hoạch động",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Tìm độ dài dãy con tăng dài nhất (giữ thứ tự).",
+    "input_spec": "Dòng 1: n (1 ≤ n ≤ 1000).\nDòng 2: n số nguyên.",
+    "output_spec": "Độ dài LIS.",
+    "sample_io": [
+      {
+        "in": "6\n1 3 2 4 3 5",
+        "out": "4"
+      }
+    ],
+    "package": "packages/LIS.dmoj.zip"
+  },
+  {
+    "code": "LNDS",
+    "title": "Dãy con không giảm dài nhất",
+    "topic": "Quy hoạch động",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy. Độ dài dãy con KHÔNG GIẢM dài nhất (giữ thứ tự).",
+    "input_spec": "Dòng 1: n (1 ≤ n ≤ 1000).\nDòng 2: n số nguyên.",
+    "output_spec": "Độ dài.",
+    "sample_io": [
+      {
+        "in": "5\n1 2 2 3 1",
+        "out": "4"
+      }
+    ],
+    "package": "packages/LNDS.dmoj.zip"
+  },
+  {
+    "code": "BALO",
+    "title": "Cái túi 0/1",
+    "topic": "Quy hoạch động",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Có n món, món i nặng w[i], giá trị v[i]. Túi chứa tối đa W. Mỗi món chọn tối đa 1 lần.\nTính tổng giá trị lớn nhất.",
+    "input_spec": "Dòng 1: n và W (n ≤ 100, W ≤ 1000).\nDòng 2: n số nguyên w[i].\nDòng 3: n số nguyên v[i].",
+    "output_spec": "Giá trị lớn nhất.",
+    "sample_io": [
+      {
+        "in": "3 5\n2 3 4\n3 4 5",
+        "out": "7"
+      }
+    ],
+    "package": "packages/BALO.dmoj.zip"
+  },
+  {
+    "code": "DOI_TIEN",
+    "title": "Đổi tiền ít đồng nhất",
+    "topic": "Quy hoạch động",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n loại tiền và số tiền S. Tìm số đồng tiền ít nhất để đổi đủ S (mỗi loại không giới hạn),\nin -1 nếu không đổi được.",
+    "input_spec": "Dòng 1: n và S (n ≤ 100, S ≤ 10^4).\nDòng 2: n mệnh giá.",
+    "output_spec": "Số đồng tiền ít nhất hoặc -1.",
+    "sample_io": [
+      {
+        "in": "3 11\n1 5 6",
+        "out": "2"
+      }
+    ],
+    "package": "packages/DOI_TIEN.dmoj.zip"
+  },
+  {
+    "code": "MAX_SUBARRAY",
+    "title": "Tổng đoạn con lớn nhất",
+    "topic": "Quy hoạch động",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy (có thể âm). Tìm tổng lớn nhất của đoạn con liên tiếp khác rỗng.",
+    "input_spec": "Dòng 1: n (1 ≤ n ≤ 10^5).\nDòng 2: n số nguyên (|a_i| ≤ 10^9).",
+    "output_spec": "Tổng lớn nhất.",
+    "sample_io": [
+      {
+        "in": "5\n-2 1 -3 4 -1",
+        "out": "4"
+      }
+    ],
+    "package": "packages/MAX_SUBARRAY.dmoj.zip"
+  },
+  {
+    "code": "DEM_DAY_CON_K",
+    "title": "Đếm dãy con tổng bằng k",
+    "topic": "Quy hoạch động",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy nguyên dương và k. Đếm dãy con (giữ thứ tự) có tổng bằng k, modulo 10^9+7.",
+    "input_spec": "Dòng 1: n và k (n ≤ 100, k ≤ 1000).\nDòng 2: n số nguyên dương.",
+    "output_spec": "Số dãy con mod 10^9+7.",
+    "sample_io": [
+      {
+        "in": "3 3\n1 2 3",
+        "out": "2"
+      }
+    ],
+    "package": "packages/DEM_DAY_CON_K.dmoj.zip"
+  },
+  {
+    "code": "TAM_GIAC_SO",
+    "title": "Tam giác số",
+    "topic": "Quy hoạch động",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho tam giác số n dòng. Từ đỉnh, mỗi bước xuống ô dưới-trái hoặc dưới-phải.\nTìm tổng lớn nhất trên đường đi.",
+    "input_spec": "Dòng 1: n.\nn dòng tiếp: dòng i có i số nguyên.",
+    "output_spec": "Tổng lớn nhất.",
+    "sample_io": [
+      {
+        "in": "3\n1\n2 3\n4 5 6",
+        "out": "10"
+      }
+    ],
+    "package": "packages/TAM_GIAC_SO.dmoj.zip"
+  },
+  {
+    "code": "DEM_CACH_DI",
+    "title": "Đếm đường đi trên lưới",
+    "topic": "Quy hoạch động",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Lưới n × m, đi từ (1,1) tới (n,m) chỉ được sang phải hoặc xuống dưới.\nĐếm số đường đi, modulo 10^9+7.",
+    "input_spec": "Một dòng gồm n, m (1 ≤ n, m ≤ 1000).",
+    "output_spec": "Số đường đi mod 10^9+7.",
+    "sample_io": [
+      {
+        "in": "2 3",
+        "out": "3"
+      }
+    ],
+    "package": "packages/DEM_CACH_DI.dmoj.zip"
+  },
+  {
+    "code": "NGOAC_DUNG",
+    "title": "Kiểm tra ngoặc đúng",
+    "topic": "Ngăn xếp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho xâu chỉ gồm ( ) [ ] { }. In \"CO\" nếu dãy ngoặc hợp lệ, ngược lại \"KHONG\".",
+    "input_spec": "Một dòng chứa xâu ngoặc (1 ≤ |s| ≤ 10^5).",
+    "output_spec": "CO hoặc KHONG.",
+    "sample_io": [
+      {
+        "in": "([]{})",
+        "out": "CO"
+      },
+      {
+        "in": "([)]",
+        "out": "KHONG"
+      }
+    ],
+    "package": "packages/NGOAC_DUNG.dmoj.zip"
+  },
+  {
+    "code": "HANG_DOI",
+    "title": "Mô phỏng hàng đợi",
+    "topic": "Hàng đợi",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "q thao tác: \"1 x\" thêm x vào cuối; \"2\" lấy phần tử đầu và in ra (in -1 nếu rỗng).",
+    "input_spec": "Dòng 1: q.\nq dòng: \"1 x\" hoặc \"2\".",
+    "output_spec": "Mỗi thao tác loại 2 in một dòng.",
+    "sample_io": [
+      {
+        "in": "5\n1 3\n1 5\n2\n2\n2",
+        "out": "3\n5\n-1"
+      }
+    ],
+    "package": "packages/HANG_DOI.dmoj.zip"
+  },
+  {
+    "code": "DO_SAU_NGOAC",
+    "title": "Độ sâu ngoặc lớn nhất",
+    "topic": "Ngăn xếp",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 17,
+    "samples": 2,
+    "statement": "Cho xâu ngoặc tròn hợp lệ. In độ sâu lồng nhau lớn nhất.",
+    "input_spec": "Một dòng chứa xâu ngoặc tròn hợp lệ (2 ≤ |s| ≤ 10^5).",
+    "output_spec": "Độ sâu lớn nhất.",
+    "sample_io": [
+      {
+        "in": "(())",
+        "out": "2"
+      },
+      {
+        "in": "()()",
+        "out": "1"
+      }
+    ],
+    "package": "packages/DO_SAU_NGOAC.dmoj.zip"
+  },
+  {
+    "code": "NGOAC_TRUOC",
+    "title": "Phần tử nhỏ hơn gần nhất bên trái",
+    "topic": "Ngăn xếp",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. Với mỗi i, tìm phần tử gần nhất bên trái nhỏ hơn a[i].\nIn -1 nếu không có.",
+    "input_spec": "Dòng 1: n (1 ≤ n ≤ 10^5).\nDòng 2: n số nguyên.",
+    "output_spec": "n giá trị cách nhau bởi dấu cách.",
+    "sample_io": [
+      {
+        "in": "5\n3 1 4 1 5",
+        "out": "-1 -1 1 1 1"
+      }
+    ],
+    "package": "packages/NGOAC_TRUOC.dmoj.zip"
+  },
+  {
+    "code": "DEM_TP_LIEN_THONG",
+    "title": "Đếm thành phần liên thông",
+    "topic": "Đồ thị",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho đồ thị vô hướng n đỉnh, m cạnh. Đếm số thành phần liên thông.",
+    "input_spec": "Dòng 1: n và m.\nm dòng: u v (1 ≤ u, v ≤ n).",
+    "output_spec": "Số thành phần liên thông.",
+    "sample_io": [
+      {
+        "in": "5 3\n1 2\n2 3\n4 5",
+        "out": "2"
+      }
+    ],
+    "package": "packages/DEM_TP_LIEN_THONG.dmoj.zip"
+  },
+  {
+    "code": "BFS_KHOANG_CACH",
+    "title": "Khoảng cách ngắn nhất",
+    "topic": "Đồ thị",
+    "difficulty": "hard",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho đồ thị vô hướng n đỉnh, m cạnh và hai đỉnh s, t.\nIn khoảng cách ngắn nhất (số cạnh) từ s tới t, hoặc -1 nếu không đi được.",
+    "input_spec": "Dòng 1: n và m.\nm dòng: u v.\nDòng cuối: s t.",
+    "output_spec": "Khoảng cách hoặc -1.",
+    "sample_io": [
+      {
+        "in": "4 3\n1 2\n2 3\n3 4\n1 4",
+        "out": "3"
+      }
+    ],
+    "package": "packages/BFS_KHOANG_CACH.dmoj.zip"
+  },
+  {
+    "code": "BAC_DO_THI",
+    "title": "Bậc của đỉnh",
+    "topic": "Đồ thị",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho đồ thị vô hướng n đỉnh, m cạnh. In bậc của từng đỉnh (1..n), cách nhau bởi dấu cách.\nCạnh trùng được tính một lần.",
+    "input_spec": "Dòng 1: n và m.\nm dòng: u v.",
+    "output_spec": "n số là bậc của các đỉnh.",
+    "sample_io": [
+      {
+        "in": "3 2\n1 2\n2 3",
+        "out": "1 2 1"
+      }
+    ],
+    "package": "packages/BAC_DO_THI.dmoj.zip"
+  },
+  {
+    "code": "TONG_DAY_DOI_XUNG",
+    "title": "Dãy đối xứng",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho dãy n số nguyên. In \"CO\" nếu dãy đối xứng (palindrome), ngược lại \"KHONG\".",
+    "input_spec": "Dòng 1: n.\nDòng 2: n số nguyên.",
+    "output_spec": "CO hoặc KHONG.",
+    "sample_io": [
+      {
+        "in": "5\n1 2 3 2 1",
+        "out": "CO"
+      }
+    ],
+    "package": "packages/TONG_DAY_DOI_XUNG.dmoj.zip"
+  },
+  {
+    "code": "SAP_XEP_TEN",
+    "title": "Sắp xếp tên theo độ dài",
+    "topic": "Xâu",
+    "difficulty": "medium",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho n xâu (không chứa dấu cách). Sắp xếp tăng dần theo độ dài;\ncùng độ dài thì giữ nguyên thứ tự xuất hiện (sắp xếp ổn định).",
+    "input_spec": "Dòng 1: n.\nDòng 2: n xâu cách nhau bởi dấu cách.",
+    "output_spec": "Các xâu sau sắp xếp.",
+    "sample_io": [
+      {
+        "in": "4\nab c def a",
+        "out": "c a ab def"
+      }
+    ],
+    "package": "packages/SAP_XEP_TEN.dmoj.zip"
+  },
+  {
+    "code": "TONG_2_DAY",
+    "title": "Tổng hai dãy",
+    "topic": "Mảng",
+    "difficulty": "easy",
+    "points": 15,
+    "tests": 16,
+    "samples": 1,
+    "statement": "Cho hai dãy cùng độ dài n. In dãy tổng từng phần tử.",
+    "input_spec": "Dòng 1: n.\nDòng 2: dãy a.\nDòng 3: dãy b.",
+    "output_spec": "Dãy tổng.",
+    "sample_io": [
+      {
+        "in": "3\n1 2 3\n4 5 6",
+        "out": "5 7 9"
+      }
+    ],
+    "package": "packages/TONG_2_DAY.dmoj.zip"
+  }
+]

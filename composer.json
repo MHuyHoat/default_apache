@@ -1,0 +1,21 @@
+{
+    "name": "maihuyhoat/php-mvc-sample",
+    "authors": [
+        {
+            "name": "mai huy hoat ",
+            "email": "maihuyhoat@gmail.com"
+        }
+    ],
+    "require": {
+        "phpoffice/phpspreadsheet": "*"
+    },
+    "autoload": {
+        "classmap": [
+            "controller/",
+            "model/"
+        ]
+    },
+    "config": {
+        "optimize-autoloader": true
+    }
+}

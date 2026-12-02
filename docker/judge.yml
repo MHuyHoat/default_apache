@@ -1,0 +1,9 @@
+# Cấu hình DMOJ judge-server cho hub
+id: hub
+key: hub-docker-key-change-me
+problem_storage_globs:
+  - /var/www/html/storage/dmoj/problems/*
+runtime:
+  python3: /usr/bin/python3
+  g++: /usr/bin/g++
+  gcc: /usr/bin/gcc
