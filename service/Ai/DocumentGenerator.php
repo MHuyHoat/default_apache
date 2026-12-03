@@ -431,6 +431,7 @@ class DocumentGenerator
                 'steps'       => $this->normalizeSteps($s['steps'] ?? $s['items'] ?? []),
                 'items'       => $this->normalizeCards($s['items'] ?? []),
                 'image_query' => mb_substr(trim((string) ($s['image_query'] ?? $s['image'] ?? $s['visual'] ?? '')), 0, 200),
+                'code'        => $this->looksLikeCode((string) ($s['text'] ?? '')),
                 '_section_no' => $sectionNo,
             ];
 
@@ -511,6 +512,20 @@ class DocumentGenerator
             'subtitle' => mb_substr((string) ($outline['subtitle'] ?? ''), 0, 260),
             'blocks'   => array_slice($blocks, 0, 200),
         ];
+    }
+
+    /** Đoán xem $text có phải mã nguồn (để vẽ khối code thay vì đoạn văn). */
+    private function looksLikeCode(string $text): bool
+    {
+        $text = trim($text);
+        if ($text === '') {
+            return false;
+        }
+        // Nhiều dòng + có dấu hiệu cú pháp
+        if (str_contains($text, "\n")) {
+            return (bool) preg_match('~[=(){}\[\]:;]|\b(for|while|if|def|print|return|import)\b~i', $text);
+        }
+        return (bool) preg_match('~^(\s*)(for|while|if|def|class|import|print)\b.*[=():]~i', $text);
     }
 
     private function normalizeStats(mixed $raw): array
@@ -661,7 +676,7 @@ Mỗi slide có dạng:
   "title": "Tiêu đề slide",
   "subtitle": "Phụ đề / chú thích (có thể bỏ)",
   "bullets": ["ý 1", "ý 2"],
-  "text": "đoạn văn ngắn (chỉ dùng khi layout quote)",
+  "text": "đoạn văn / mã nguồn ngắn (dùng cho quote và content)","
   "stats":   [{"value":"96%","label":"Tỉ lệ chính xác"}],
   "cards":   [{"title":"Tên thẻ","text":"Mô tả 1–2 câu"}],
   "steps":   [{"text":"Việc cần làm","desc":"Chi tiết","when":"Tuần 1"}],
@@ -671,9 +686,15 @@ Mỗi slide có dạng:
 
 QUY TẮC CHỌN LAYOUT (rất quan trọng để slide đẹp):
 - Slide 1 luôn "cover". Slide cuối luôn "closing".
-- Dùng "image" khi nội dung có thể minh hoạ bằng ảnh (vấn đề, bối cảnh, ví dụ thực tế).
-  Đây là layout đẹp nhất — hãy dùng cho ~1/3 số slide.
-- "content" cho slide nhiều ý cần đọc; "split" khi muốn ảnh bên trái và chữ bên phải.
+- Dùng "image" khi nội dung có thể minh hoạ bằng ảnh THẬT nhìn thấy được (lớp học,
+  thiết bị, con người, văn phòng, sản phẩm, thiên nhiên). Đây là layout đẹp nhất —
+  dùng cho ~1/3 số slide.
+- TUYỆT ĐỐI không dùng "image"/"split"/"gallery" cho slide về mã nguồn, cú pháp,
+  thuật toán, biến, hàm, vòng lặp, cấu trúc dữ liệu: không có ảnh thật nào đúng
+  nghĩa. Những slide đó dùng "content" (mã nguồn đặt trong "text", bullets là
+  giải thích) hoặc "steps"/"cards".
+- "content" cho slide nhiều ý cần đọc (cũng là layout cho slide mã nguồn);
+  "split" khi muốn ảnh bên trái và chữ bên phải.
 - "stats" khi có 2–4 con số biết nói. "cards" khi có đúng 3 ý song song.
 - "steps" cho quy trình tuần tự (tối đa 5 bước). "timeline" cho mốc thời gian.
 - "compare" cho đối chiếu trước/sau, ưu/nhược điểm (đúng 2 thẻ).
@@ -690,10 +711,15 @@ QUY TẮC NỘI DUNG:
 - 8–14 slide; nếu người dùng nói ngắn thì 5–8 slide.
 
 QUY TẮC ẢNH (image_query):
-- Luôn viết bằng TIẾNG ANH, 4–9 từ, mô tả cảnh cụ thể nhìn thấy được.
-- Không dùng từ trừu tượng ("success", "future"), không dùng tên riêng, không chữ trong ảnh.
-- Nêu bối cảnh + đối tượng + ánh sáng: ví dụ "warehouse worker scanning barcode, warm industrial lighting".
-- Mỗi slide một image_query riêng; slide "stats"/"steps"/"agenda" có thể bỏ trống.
+- Luôn viết bằng TIẾNG ANH, 3–8 từ, mô tả một CẢNH CHỤP ĐƯỢC bằng máy ảnh.
+- Phải có danh từ cụ thể: người, vật, nơi chốn. Ví dụ tốt:
+  "students coding on laptops in bright classroom", "teacher pointing at whiteboard",
+  "warehouse worker scanning barcode with handheld scanner".
+- KHÔNG dùng từ trừu tượng ("success", "future", "logic", "algorithm", "loop",
+  "python", "code", "data") vì kho ảnh sẽ trả về ảnh vô nghĩa.
+- Không tên riêng, không chữ/số trong ảnh, không logo.
+- Mỗi slide một image_query riêng; slide "stats"/"steps"/"agenda"/"timeline"/
+  "compare" có thể bỏ trống.
 TXT;
     }
 

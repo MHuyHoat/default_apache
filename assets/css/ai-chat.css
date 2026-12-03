@@ -405,6 +405,14 @@
 .sl-bul li { margin-bottom: .42em; }
 .sl-bul li::marker { color: var(--dot); font-size: .9em; }
 .sl-body { font-size: 1.35em; line-height: 1.55; }
+.sl-code {
+    margin: .35em 0 0; padding: .7em 1em;
+    border-radius: 10px;
+    font-family: Consolas, "SF Mono", ui-monospace, Menlo, monospace;
+    font-size: .95em; line-height: 1.6;
+    overflow: hidden; white-space: pre; max-width: 56%;
+}
+.sl-code i { font-style: italic; }
 
 /* ---------- split ---------- */
 .sl-split { display: flex; height: 100%; }

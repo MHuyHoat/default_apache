@@ -299,8 +299,11 @@
                 html += '<div class="sl-h2' + (hasImg ? ' sl-h2-narrow' : '') + '" style="color:' + t.ink + '">'
                     + rich(slide.title, t.accent) + '</div>';
                 html += '<div class="sl-rule-sm' + (hasImg ? ' sl-narrow' : '') + '" style="background:' + t.accent2 + '"></div>';
-                html += bulletsHtml(slide.bullets, t, hasImg ? 1.68 : 1.95, hasImg);
-                if (!slide.bullets || !slide.bullets.length) {
+                var hasCode = slide.code && slide.text;
+                html += bulletsHtml(slide.bullets, t, hasCode ? 1.7 : (hasImg ? 1.68 : 1.95), hasImg);
+                if (hasCode) {
+                    html += codeHtml(slide.text, t);
+                } else if (!slide.bullets || !slide.bullets.length) {
                     if (slide.text) {
                         html += '<div class="sl-body' + (hasImg ? ' sl-narrow' : '') + '" style="color:' + t.soft + '">'
                             + esc(slide.text) + '</div>';
@@ -317,6 +320,17 @@
         inner.innerHTML = html;
         el.appendChild(inner);
         return el;
+    }
+
+    /** Khối mã nguồn — giống codeBlock() của PptxBuilder. */
+    function codeHtml(code, t) {
+        if (!code) { return ''; }
+        var lines = String(code).replace(/\s+$/, '').split('\n');
+        var shown = lines.slice(0, 12);
+        var more = lines.length > shown.length;
+        return '<pre class="sl-code" style="background:' + t.surface + ';border-left:3px solid ' + t.accent
+            + ';color:' + t.ink + '">' + esc(shown.join('\n'))
+            + (more ? '<i style="color:' + t.soft + '">\n…</i>' : '') + '</pre>';
     }
 
     function bulletsHtml(bullets, t, sizeEm, narrow) {
@@ -471,6 +485,7 @@
         rich: rich,
         imgUrl: imgUrl,
         renderSlide: renderSlide,
+        codeHtml: codeHtml,
         createStudio: createStudio,
         /* Giữ API cũ để code hiện tại không vỡ */
         createEditor: function (outline, theme, onChange) {

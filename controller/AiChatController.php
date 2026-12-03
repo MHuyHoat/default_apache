@@ -651,9 +651,13 @@ class AiChatController extends Controller
             'message' => $images ? 'Đang tìm ảnh phù hợp cho từng slide…' : 'Đang chuẩn bị dựng tệp…',
         ], false);
 
-        $emit = function (int $done, int $total) use ($images): void {
+        // findMany() có thể gọi không tham số (khi ảnh đã cache) nên cho mặc định.
+        $emit = function (int $done = 0, int $total = 0) use ($images, $outline): void {
             if (!$images) {
                 return;
+            }
+            if ($total <= 0) {
+                $total = count((array) ($outline['slides'] ?? []));
             }
             $slideNo = max(0, $done - 1);
             $this->sse([

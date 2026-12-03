@@ -78,6 +78,12 @@ class SlideImageService
             }
         }
 
+        // Chủ đề trừu tượng (code, thuật toán…) không có ảnh thật phù hợp:
+        // thà để layout vẽ nền gradient còn hơn chèn ảnh sai nghĩa.
+        if ($this->isAbstract($query)) {
+            return '';
+        }
+
         // Ảnh thật: thu hẹp dần từ khoá (3 từ → 2 từ → 1 từ) cho tới khi có kết quả
         foreach ($this->queryLadder($query) as $q) {
             $bytes = $this->fromOpenverse($q);
@@ -170,6 +176,13 @@ class SlideImageService
 
         // Vòng 2: ảnh thật từ kho mở cho những slide còn thiếu (tuần tự, thường hiếm)
         foreach ($todo as $id => $item) {
+            $out[$id] = '';
+            if ($this->isAbstract($item['query'])) {
+                if ($onProgress) {
+                    $onProgress();
+                }
+                continue;
+            }
             $found = '';
             foreach ($this->queryLadder($item['query']) as $q) {
                 $bytes = $this->fromOpenverse($q);
@@ -320,6 +333,49 @@ class SlideImageService
         return '';
     }
 
+    /**
+     * Từ khoá chỉ khái niệm lập trình/trừu tượng — không thể tìm ảnh thật đúng nghĩa.
+     * Gặp những từ này thì bỏ qua kho ảnh, để layout tự vẽ nền.
+     */
+    private function isAbstract(string $query): bool
+    {
+        static $abstract = [
+            'code', 'coding', 'program', 'programming', 'python', 'java', 'javascript',
+            'loop', 'for', 'while', 'range', 'function', 'variable', 'array', 'list',
+            'algorithm', 'syntax', 'debug', 'compiler', 'recursion', 'boolean', 'integer',
+            'string', 'object', 'class', 'method', 'query', 'database', 'api', 'json',
+            'software', 'framework', 'library', 'script', 'runtime', 'exception', 'index',
+            'thuật toán', 'vòng lặp', 'lập trình', 'biến', 'hàm', 'mảng', 'cú pháp',
+            'dữ liệu', 'cơ sở dữ liệu', 'máy tính', 'phần mềm',
+        ];
+        $q = mb_strtolower($query);
+        foreach ($this->keywords($query) as $word) {
+            if (in_array($word, $abstract, true)) {
+                return true;
+            }
+        }
+        // Cụm nhiều từ: "thuật toán", "vòng lặp", "cơ sở dữ liệu"…
+        foreach (['thuật toán', 'vòng lặp', 'lập trình', 'cơ sở dữ liệu', 'mã nguồn',
+                  'cú pháp', 'sắp xếp', 'tìm kiếm nhị phân', 'đệ quy'] as $phrase) {
+            if (str_contains($q, $phrase)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Kết quả tìm được có thật sự liên quan? (ít nhất 1 từ khoá xuất hiện) */
+    private function relevant(string $query, string $haystack): bool
+    {
+        $haystack = mb_strtolower($haystack);
+        foreach ($this->keywords($query) as $word) {
+            if (mb_strlen($word) >= 4 && str_contains($haystack, $word)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Ảnh thật giấy phép tự do từ Wikimedia Commons. */
     private function fromWikimedia(string $query): string
     {
@@ -334,9 +390,12 @@ class SlideImageService
         }
         $data = json_decode($body, true);
         $pages = (array) ($data['query']['pages'] ?? []);
-        // Ưu tiên ảnh ngang, đủ lớn
+        // Ưu tiên ảnh ngang, đủ lớn, và tên tệp phải khớp từ khoá
         $candidates = [];
         foreach ($pages as $page) {
+            if (!$this->relevant($query, (string) ($page['title'] ?? ''))) {
+                continue;
+            }
             $info = $page['imageinfo'][0] ?? null;
             if (!is_array($info)) {
                 continue;
@@ -377,7 +436,11 @@ class SlideImageService
             return '';
         }
         $data = json_decode($body, true);
-        foreach (array_slice((array) ($data['results'] ?? []), 0, 4) as $item) {
+        foreach (array_slice((array) ($data['results'] ?? []), 0, 8) as $item) {
+            $haystack = ($item['title'] ?? '') . ' ' . implode(' ', (array) ($item['tags'] ?? []));
+            if (!$this->relevant($query, (string) $haystack)) {
+                continue;
+            }
             $imgUrl = (string) ($item['url'] ?? '');
             if ($imgUrl === '') {
                 continue;

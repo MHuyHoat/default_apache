@@ -355,7 +355,14 @@ class PptxBuilder
                 $count <= 7 => 1450,
                 default     => 1300,
             };
-            $xml .= $this->bulletBlock(760000, $bodyTop, $textW, $bodyH, $bullets, $size, $hasImg ? 150 : 170);
+            // Slide có cả bullets và mã nguồn: chia đôi chiều cao
+            $text = (string) ($s['text'] ?? '');
+            if ($text !== '' && ($s['code'] ?? false) !== false) {
+                $xml .= $this->bulletBlock(760000, $bodyTop, $textW, (int) ($bodyH * 0.46), $bullets, $size, 150);
+                $xml .= $this->codeBlock(760000, $bodyTop + (int) ($bodyH * 0.50), $textW, (int) ($bodyH * 0.5), $text);
+            } else {
+                $xml .= $this->bulletBlock(760000, $bodyTop, $textW, $bodyH, $bullets, $size, $hasImg ? 150 : 170);
+            }
         } elseif (($s['text'] ?? '') !== '') {
             $xml .= $this->textBox(760000, $bodyTop, $textW, $bodyH, 1700, (string) $s['text'], $t['ink_soft'], lineSpacing: 150);
         }
@@ -1031,6 +1038,50 @@ class PptxBuilder
             . '<a:latin typeface="' . $this->theme['font_head'] . '"/></a:rPr>'
             . '<a:t>' . $this->esc($text) . '</a:t></a:r></a:p>'
             . '</p:txBody></p:sp>';
+    }
+
+    /**
+     * Khối mã nguồn: nền tối hơn, chữ đơn cách, mỗi dòng một paragraph.
+     * Dùng cho slide dạy lập trình — không thể minh hoạ bằng ảnh nên cần khối chữ rõ.
+     */
+    private function codeBlock(int $x, int $y, int $w, int $h, string $code): string
+    {
+        $t = $this->theme;
+        $lines = preg_split('~\r?\n~', trim($code)) ?: [];
+        if (!$lines) {
+            return '';
+        }
+
+        // Cắt bớt nếu quá dài để không tràn khỏi khung
+        $maxLines = 12;
+        $truncated = count($lines) > $maxLines;
+        $lines = array_slice($lines, 0, $maxLines);
+
+        $size = count($lines) > 8 ? 1250 : (count($lines) > 5 ? 1400 : 1550);
+
+        $paras = '';
+        foreach ($lines as $line) {
+            $paras .= '<a:p><a:pPr algn="l">'
+                . '<a:lnSpc><a:spcPct val="126000"/></a:lnSpc>'
+                . '<a:buNone/></a:pPr>'
+                . '<a:r><a:rPr lang="en-US" sz="' . $size . '" dirty="0">'
+                . '<a:solidFill><a:srgbClr val="' . $t['ink'] . '"/></a:solidFill>'
+                . '<a:latin typeface="Consolas"/><a:cs typeface="Consolas"/></a:rPr>'
+                . '<a:t>' . htmlspecialchars($line === '' ? ' ' : $line, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</a:t>'
+                . '</a:r></a:p>';
+        }
+        if ($truncated) {
+            $paras .= '<a:p><a:pPr algn="l"><a:buNone/></a:pPr>'
+                . '<a:r><a:rPr lang="vi-VN" sz="1100" i="1" dirty="0">'
+                . '<a:solidFill><a:srgbClr val="' . $t['ink_soft'] . '"/></a:solidFill>'
+                . '<a:latin typeface="' . $t['font'] . '"/></a:rPr>'
+                . '<a:t>…</a:t></a:r></a:p>';
+        }
+
+        $xml = $this->roundRect($x, $y, $w, $h, $t['surface'], 5000, 100);
+        // Ray nhấn dọc bên trái khối mã
+        $xml .= $this->roundRect($x, $y, 62000, $h, $t['accent'], 50000, 100);
+        return $xml . $this->textFrame($x + 240000, $y + 160000, $w - 400000, $h - 260000, 'l', 't', $paras);
     }
 
     private function textFrame(int $x, int $y, int $w, int $h, string $align, string $anchor, string $paras): string
