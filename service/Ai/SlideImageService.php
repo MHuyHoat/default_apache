@@ -112,7 +112,17 @@ class SlideImageService
     public function findMany(array $queries, string $fallback = '', ?callable $onProgress = null): array
     {
         $out = [];
-        $todo = [];   // khoá => [from, query, seed, key]
+        $todo = [];          // khoá => [query, seed, key]
+        $finished = 0;
+        $total = count($queries);
+
+        // Báo tiến trình theo số ảnh đã có kết quả (thành công hoặc bỏ trống).
+        $done = function () use (&$finished, $total, $onProgress): void {
+            $finished++;
+            if ($onProgress) {
+                $onProgress($finished, $total);
+            }
+        };
 
         foreach ($queries as $id => $query) {
             $query = trim((string) $query);
@@ -121,9 +131,7 @@ class SlideImageService
             }
             if ($query === '') {
                 $out[$id] = '';
-                if ($onProgress) {
-                    $onProgress();
-                }
+                $done();
                 continue;
             }
             $seed = 1000 + (int) (crc32($id . '|' . $query) % 8000);
@@ -131,28 +139,22 @@ class SlideImageService
             $cached = self::DIR . '/' . $key . '.jpg';
             if (is_file($cached) && filesize($cached) > 4096) {
                 $out[$id] = $key . '.jpg';
-                if ($onProgress) {
-                    $onProgress();
-                }
+                $done();
                 continue;
             }
             $todo[$id] = ['query' => $query, 'seed' => $seed, 'key' => $key];
         }
 
-        // Vòng 1: sinh ảnh AI. Dịch vụ miễn phí giới hạn số yêu cầu đồng thời
-        // (gửi 5 cùng lúc thì gần như tất cả bị 402), nên chạy theo lô nhỏ.
-        for ($round = 0; $round < 3 && $todo; $round++) {
-            if (!$this->aiEnabled) {
-                break;
-            }
+        // Vòng 1: sinh ảnh AI theo lô 2. Dịch vụ miễn phí giới hạn số yêu cầu
+        // đồng thời nên gửi nhiều cùng lúc sẽ bị 402 hàng loạt.
+        if ($this->aiEnabled && $todo) {
             foreach (array_chunk($todo, 2, true) as $batch) {
                 $requests = [];
                 foreach ($batch as $id => $item) {
-                    $requests[$id] = $this->pollinationsUrl($item['query'], $item['seed'] + $round);
+                    $requests[$id] = $this->pollinationsUrl($item['query'], $item['seed']);
                 }
-                $results = $this->httpMulti($requests, $this->timeout);
-
-                foreach ($results as $id => $bytes) {
+                // Mỗi lần thử chỉ chờ tối đa 18s để còn kịp thử lại.
+                foreach ($this->httpMulti($requests, min($this->timeout, 18)) as $id => $bytes) {
                     if ($bytes === '' || $bytes === null) {
                         continue;
                     }
@@ -160,46 +162,59 @@ class SlideImageService
                     if ($file !== '') {
                         $out[$id] = $file;
                         unset($todo[$id]);
-                        if ($onProgress) {
-                            $onProgress();
-                        }
+                        $done();
                     }
                 }
                 if ($todo) {
-                    usleep(300000);
+                    usleep(400000);
                 }
-            }
-            if ($todo && $round < 2) {
-                usleep(900000);
             }
         }
 
-        // Vòng 2: ảnh thật từ kho mở cho những slide còn thiếu (tuần tự, thường hiếm)
-        foreach ($todo as $id => $item) {
-            $out[$id] = '';
-            if ($this->isAbstract($item['query'])) {
-                if ($onProgress) {
-                    $onProgress();
+        // Vòng 2: thử lại từng ảnh còn thiếu, lùi dần thời gian chờ.
+        // Dịch vụ miễn phí hay trả 402 trong vài giây rồi hết, nên kiên trì sẽ qua.
+        if ($this->aiEnabled && $todo) {
+            foreach ([800000, 2000000, 3500000] as $wait) {
+                if (!$todo) {
+                    break;
                 }
-                continue;
-            }
-            $found = '';
-            foreach ($this->queryLadder($item['query']) as $q) {
-                $bytes = $this->fromOpenverse($q);
-                if ($bytes === '') {
-                    $bytes = $this->fromWikimedia($q);
-                }
-                if ($bytes !== '') {
-                    $found = $this->store($item['key'], $bytes);
-                    if ($found !== '') {
-                        break;
+                usleep($wait);
+                foreach ($todo as $id => $item) {
+                    $bytes = $this->fromPollinations($item['query'], $item['seed'] + (int) ($wait / 1000000));
+                    if ($bytes === '') {
+                        continue;
+                    }
+                    $file = $this->store($item['key'], $bytes);
+                    if ($file !== '') {
+                        $out[$id] = $file;
+                        unset($todo[$id]);
+                        $done();
+                        break;          // mỗi lượt chỉ xin 1 ảnh để không bị chặn tiếp
                     }
                 }
             }
-            $out[$id] = $found;
-            if ($onProgress) {
-                $onProgress();
+        }
+
+        // Vòng 3: ảnh thật từ kho mở cho những slide còn thiếu.
+        // Chủ đề trừu tượng (code, thuật toán…) thì để trống cho layout tự vẽ nền.
+        foreach ($todo as $id => $item) {
+            $out[$id] = '';
+            if (!$this->isAbstract($item['query'])) {
+                foreach ($this->queryLadder($item['query']) as $q) {
+                    $bytes = $this->fromOpenverse($q);
+                    if ($bytes === '') {
+                        $bytes = $this->fromWikimedia($q);
+                    }
+                    if ($bytes !== '') {
+                        $found = $this->store($item['key'], $bytes);
+                        if ($found !== '') {
+                            $out[$id] = $found;
+                            break;
+                        }
+                    }
+                }
             }
+            $done();
         }
 
         return $out;
@@ -320,10 +335,11 @@ class SlideImageService
     private function fromPollinations(string $query, int $seed): string
     {
         $url = $this->pollinationsUrl($query, $seed);
+        $attemptTimeout = min($this->timeout, 20);
 
         // Dịch vụ miễn phí hay trả 402/503 khi quá tải → thử lại vài lần rồi bỏ.
         for ($attempt = 0; $attempt < 3; $attempt++) {
-            [$body, $type, $code] = $this->http($url, $this->timeout);
+            [$body, $type, $code] = $this->http($url, $attemptTimeout);
             if ($code === 200 && $body !== '' && str_starts_with($type, 'image/')) {
                 return $body;
             }

@@ -1138,7 +1138,9 @@ tỉ lệ) để khung xem trong chat đúng bằng tệp `.pptx` sẽ tải v�
 | Layout | Dùng khi |
 |---|---|
 | `cover` | Bìa: ảnh phủ toàn slide + lớp phủ gradient + tiêu đề lớn |
-| `image` | Full ảnh + chữ đè — layout đẹp nhất, dùng cho ~1/3 số slide |
+| `image` | Ảnh lớn; vị trí do **AI tự chọn** qua `image_side` (xem dưới) |
+| `portrait` | Giới thiệu một người: ảnh tròn viền nhấn + tên + mô tả |
+| `photo-cards` | 3 thẻ, mỗi thẻ có ảnh riêng phía trên (ảnh lấy từ `cards[].image_query`) |
 | `content` | Tiêu đề + bullets, ảnh bo góc bên phải nếu có |
 | `split` | Ảnh trái 46%, panel chữ phải |
 | `stats` | 2–4 thẻ số liệu lớn |
@@ -1151,6 +1153,23 @@ tỉ lệ) để khung xem trong chat đúng bằng tệp `.pptx` sẽ tải v�
 | `section` | Chuyển chương: số lớn + tiêu đề |
 | `quote` | Trích dẫn (thanh nhấn dọc + nhãn, canh giữa theo chiều dọc) |
 | `closing` | Kết: cảm ơn + liên hệ |
+
+**AI tự thiết kế cách đặt ảnh.** Với layout `image`, LLM chọn trường `image_side`
+thay vì luôn phủ ảnh làm nền — nhờ vậy bộ slide có nhịp điệu, không "slide nào
+cũng ảnh nền":
+
+| `image_side` | Bố cục |
+|---|---|
+| `right` | Ảnh panel 46% bên phải, chữ bên trái (mặc định, dùng nhiều nhất) |
+| `left` | Ảnh panel bên trái, chữ bên phải — đổi khi slide trước đã `right` |
+| `full` | Ảnh phủ toàn slide + lớp phủ, chữ đè — tối đa 2 slide mỗi bộ |
+| `top` | Ảnh dải trên 46%, chữ chia 2 cột phía dưới |
+| `bottom` | Ảnh dải dưới, chữ phía trên |
+| `circle` | Ảnh tròn viền nhấn bên phải, chữ nửa trái |
+
+Toạ độ từng vùng nằm ở `PptxBuilder::imageRegions()` và được `assets/css/ai-chat.css`
+lặp lại bằng % (`.sl-place[data-place=…]`) nên khung chat trùng khít tệp `.pptx`.
+Prompt cấm đặt `full` cho hai slide liền nhau.
 
 Bộ màu (`Theme::all()`): `midnight`, `aurora`, `ocean`, `sunrise`, `forest`,
 `rose`, `graphite` (tối) và `canvas`, `paper`, `sky` (sáng). Trong tiêu đề/bullet

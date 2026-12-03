@@ -80,7 +80,8 @@
         el.style.background = t.bg;
         el.style.fontFamily = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 
-        var scrimLeft = 'linear-gradient(90deg,rgba(0,0,0,.86) 0%,rgba(0,0,0,.45) 58%,rgba(0,0,0,0) 100%)';
+        // Khớp PptxBuilder::scrim(): tối bên trái, có thêm lớp tối đều 24%
+        var scrimLeft = 'linear-gradient(90deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.40) 58%,rgba(0,0,0,.24) 100%)';
         var scrimFull = 'rgba(0,0,0,.6)';
         var scrimBottom = 'linear-gradient(0deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.1) 45%,rgba(0,0,0,0) 100%)';
         var html = '';
@@ -97,9 +98,44 @@
                 break;
 
             case 'image':
-                html += bgImage(file, scrimLeft) || '<span class="sl-blob" style="background:' + t.accent + ';opacity:.18"></span>';
-                html += '<div class="sl-img-title" style="color:' + t.ink + '">' + rich(slide.title, t.accent) + '</div>';
-                html += bulletsHtml(slide.bullets, t, slide.bullets && slide.bullets.length >= 5 ? 2.05 : 2.35);
+                html += imagePlacement(slide, t, file, scrimLeft);
+                break;
+
+            case 'portrait':
+                html += '<span class="sl-blob" style="background:' + t.accent + ';opacity:.10;left:-18%;top:auto;bottom:-24%"></span>'
+                    + '<div class="sl-portrait">'
+                    + '<div class="sl-portrait-fig">'
+                    + '<span class="sl-portrait-ring" style="background:' + t.accent + '"></span>'
+                    + '<span class="sl-portrait-img" style="background:'
+                        + (file ? 'url(\'' + imgUrl(file) + '\') center/cover' : t.surface) + '"></span>'
+                    + '</div>'
+                    + '<div class="sl-portrait-body">'
+                    + (slide.subtitle ? '<span class="sl-portrait-kicker" style="color:' + t.accent + '">'
+                        + esc(slide.subtitle).toUpperCase() + '</span>' : '')
+                    + '<span class="sl-h1" style="color:' + t.ink + '">' + rich(slide.title, t.accent) + '</span>'
+                    + '<span class="sl-rule-sm" style="background:' + t.accent2 + '"></span>'
+                    + bulletsHtml(slide.bullets, t, 1.55)
+                    + '</div></div>';
+                break;
+
+            case 'photo-cards':
+                html += '<div class="sl-h2" style="color:' + t.ink + '">' + rich(slide.title, t.accent) + '</div>';
+                html += '<div class="sl-rule-sm" style="background:' + t.accent2 + '"></div>';
+                var pcards = (slide.cards || []).slice(0, 3);
+                html += '<div class="sl-pcard-row">';
+                pcards.forEach(function (c, i) {
+                    var f = c.image_file || slide['image_file' + (i === 0 ? '1' : String(i + 1))] || '';
+                    html += '<div class="sl-pcard" style="background:' + t.surface + '">'
+                        + '<div class="sl-pcard-img" style="background:'
+                            + (f ? 'url(\'' + imgUrl(f) + '\') center/cover' : t.surface2) + '">'
+                            + (f ? '' : '<span class="sl-blob" style="background:' + t.accent + ';opacity:.16"></span>')
+                        + '</div>'
+                        + '<div class="sl-pcard-body">'
+                        + (c.title ? '<b style="color:' + t.ink + '">' + rich(c.title, t.accent2) + '</b>' : '')
+                        + (c.text ? '<i style="color:' + t.soft + '">' + esc(c.text) + '</i>' : '')
+                        + '</div></div>';
+                });
+                html += '</div>';
                 break;
 
             case 'split':
@@ -322,6 +358,43 @@
         return el;
     }
 
+    /**
+     * Vẽ slide ảnh theo `image_side` do AI chọn.
+     * Phải khớp vùng [x,y,w,h] trong PptxBuilder::imageRegions().
+     */
+    function imagePlacement(slide, t, file, scrim) {
+        var place = slide.image_side || (file ? 'right' : 'full');
+        if (!file) { place = 'full'; }
+
+        var imgStyle = function (extra) {
+            return 'background:' + (file ? 'url(\'' + imgUrl(file) + '\') center/cover' : t.surface) + ';' + extra;
+        };
+        var body = '<div class="sl-place-body">'
+            + '<div class="sl-place-title" style="color:' + t.ink + '">' + rich(slide.title, t.accent) + '</div>'
+            + '<span class="sl-rule-sm" style="background:' + t.accent2 + '"></span>'
+            + bulletsHtml(slide.bullets, t, 1.6)
+            + ((!slide.bullets || !slide.bullets.length) && slide.text
+                ? '<div class="sl-body" style="color:' + t.soft + '">' + esc(slide.text) + '</div>' : '')
+            + '</div>';
+
+        if (place === 'full') {
+            return bgImage(file, scrim) + '<div class="sl-full-body">'
+                + '<div class="sl-img-title" style="color:' + t.ink + '">' + rich(slide.title, t.accent) + '</div>'
+                + bulletsHtml(slide.bullets, t, slide.bullets && slide.bullets.length >= 5 ? 2.05 : 2.35)
+                + '</div>';
+        }
+
+        if (place === 'circle') {
+            return '<div class="sl-circle-fig"><span class="sl-circle-ring" style="background:' + t.accent
+                + '"></span><span class="sl-circle-img" style="' + imgStyle('') + '"></span></div>' + body;
+        }
+
+        return '<div class="sl-place" data-place="' + place + '">'
+            + '<div class="sl-place-media" style="' + imgStyle('')
+            + (file ? '' : ';display:grid;place-items:center') + '"></div>'
+            + body + '</div>';
+    }
+
     /** Khối mã nguồn — giống codeBlock() của PptxBuilder. */
     function codeHtml(code, t) {
         if (!code) { return ''; }
@@ -486,6 +559,7 @@
         imgUrl: imgUrl,
         renderSlide: renderSlide,
         codeHtml: codeHtml,
+        imagePlacement: imagePlacement,
         createStudio: createStudio,
         /* Giữ API cũ để code hiện tại không vỡ */
         createEditor: function (outline, theme, onChange) {

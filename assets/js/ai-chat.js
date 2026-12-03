@@ -610,11 +610,13 @@
             '<div class="aic-who">Trợ lý AI</div>' +
             '<div class="aic-text">' +
               '<p style="margin:0 0 4px"><b>Kịch bản đề xuất:</b> ' +
-                escHtml(outline.title || 'Bài trình bày') + ' — ' +
+                escHtml((outline.title || 'Bài trình bày').replace(/\*\*/g, '')) + ' — ' +
                 ((outline.slides || []).length) + ' slide.</p>' +
-              '<p class="small muted" style="margin:0">Xem từng slide bên dưới. ' +
-                'Bạn có thể yêu cầu chỉnh sửa bằng ô bên dưới, ' +
-                'hoặc bấm <b>Tạo slide</b> để xuất tệp.</p>' +
+              '<p class="small muted" style="margin:0 0 6px">Bạn có thể yêu cầu chỉnh sửa ' +
+                'bằng ô bên dưới. Ưng ý thì bấm <b>Tạo slide</b> — khi đó AI mới ' +
+                'tìm ảnh cho từng slide rồi dựng tệp.</p>' +
+              '<p class="sld-hint"><i class="fa-regular fa-image"></i> ' +
+                'Đây mới là <b>kịch bản</b> nên chưa có ảnh — ảnh xuất hiện ở bước sau.</p>' +
             '</div></div>';
 
         var body = wrap.querySelector('.aic-body');
@@ -804,7 +806,7 @@
                                 stageText.textContent = d.message;
                             } else if (d.type === 'image') {
                                 stageText.textContent = d.message;
-                                if (barFill) { barFill.style.width = Math.max(6, d.percent) + '%'; }
+                                if (barFill) { barFill.style.width = Math.max(4, d.percent) + '%'; }
                             } else if (d.type === 'done') {
                                 if (barFill) { barFill.style.width = '100%'; }
                                 finishRender(d, studio, panel, btn);

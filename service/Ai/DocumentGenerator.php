@@ -29,6 +29,7 @@ class DocumentGenerator
     public const LAYOUTS = [
         'cover', 'image', 'content', 'split', 'stats', 'cards', 'steps',
         'gallery', 'compare', 'timeline', 'agenda', 'section', 'quote', 'closing',
+        'portrait', 'photo-cards',
     ];
 
     private AiManager $ai;
@@ -233,7 +234,9 @@ class DocumentGenerator
         $requests = [];
         foreach ($outline['slides'] as $i => $slide) {
             $layout = (string) ($slide['layout'] ?? 'content');
-            $needsImage = in_array($layout, ['cover', 'image', 'split', 'gallery', 'section', 'quote', 'closing'], true);
+            $needsImage = in_array($layout,
+                ['cover', 'image', 'split', 'gallery', 'section', 'quote', 'closing', 'portrait', 'photo-cards'],
+                true);
             $query = trim((string) ($slide['image_query'] ?? ''));
 
             if (!$needsImage && $query === '') {
@@ -247,6 +250,11 @@ class DocumentGenerator
                 foreach ([1, 2, 3] as $k) {
                     $q = trim((string) ($slide['image_query' . $k] ?? ''));
                     $requests[$i . '-' . $k] = $q !== '' ? $q : $query . ', ' . ($k === 1 ? 'detail' : ($k === 2 ? 'wide' : 'people'));
+                }
+            } elseif ($layout === 'photo-cards') {
+                foreach ([1, 2, 3] as $k) {
+                    $q = trim((string) ($slide['cards'][$k - 1]['image_query'] ?? ''));
+                    $requests[$i . '-' . $k] = $q !== '' ? $q : $query;
                 }
             } else {
                 $requests[(string) $i] = $query;
@@ -272,6 +280,15 @@ class DocumentGenerator
                     $outline['slides'][$i]['image_file' . $k] = $f;
                     if (isset($outline['slides'][$i]['items'][$k - 1]) && is_array($outline['slides'][$i]['items'][$k - 1])) {
                         $outline['slides'][$i]['items'][$k - 1]['image_file'] = $f;
+                    }
+                }
+                $outline['slides'][$i]['image_file'] = $outline['slides'][$i]['image_file1'] ?? '';
+            } elseif ($layout === 'photo-cards') {
+                foreach ([1, 2, 3] as $k) {
+                    $f = $files[$i . '-' . $k] ?? '';
+                    $outline['slides'][$i]['image_file' . $k] = $f;
+                    if (isset($outline['slides'][$i]['cards'][$k - 1])) {
+                        $outline['slides'][$i]['cards'][$k - 1]['image_file'] = $f;
                     }
                 }
                 $outline['slides'][$i]['image_file'] = $outline['slides'][$i]['image_file1'] ?? '';
@@ -408,6 +425,9 @@ class DocumentGenerator
                 'comparison' => 'compare', 'table' => 'compare', 'roadmap' => 'timeline',
                 'toc' => 'agenda', 'outline' => 'agenda', 'divider' => 'section',
                 'end' => 'closing', 'thanks' => 'closing', 'thankyou' => 'closing',
+                'photocards' => 'photo-cards', 'photo_cards' => 'photo-cards',
+                'imagecards' => 'photo-cards', 'profile' => 'portrait', 'bio' => 'portrait',
+                'about' => 'portrait', 'person' => 'portrait',
             ];
             $layout = $alias[$layout] ?? $layout;
             if (!in_array($layout, self::LAYOUTS, true)) {
@@ -432,6 +452,7 @@ class DocumentGenerator
                 'items'       => $this->normalizeCards($s['items'] ?? []),
                 'image_query' => mb_substr(trim((string) ($s['image_query'] ?? $s['image'] ?? $s['visual'] ?? '')), 0, 200),
                 'code'        => $this->looksLikeCode((string) ($s['text'] ?? '')),
+                'image_side'  => $this->normalizeSide((string) ($s['image_side'] ?? $s['image_position'] ?? '')),
                 '_section_no' => $sectionNo,
             ];
 
@@ -514,6 +535,19 @@ class DocumentGenerator
         ];
     }
 
+    /** Kiểm tra giá trị image_side có hợp lệ, trả '' nếu không để builder tự chọn. */
+    private function normalizeSide(string $side): string
+    {
+        $side = strtolower(trim($side));
+        $alias = [
+            'background' => 'full', 'bg' => 'full', 'cover' => 'full', 'photo' => 'right',
+            'panel-right' => 'right', 'panel-left' => 'left', 'horizontal' => 'top',
+            'round' => 'circle', 'avatar' => 'circle', 'portrait' => 'circle',
+        ];
+        $side = $alias[$side] ?? $side;
+        return in_array($side, ['full', 'right', 'left', 'top', 'bottom', 'circle'], true) ? $side : '';
+    }
+
     /** Đoán xem $text có phải mã nguồn (để vẽ khối code thay vì đoạn văn). */
     private function looksLikeCode(string $text): bool
     {
@@ -562,9 +596,10 @@ class DocumentGenerator
                 continue;
             }
             $out[] = [
-                'title'   => mb_substr($title, 0, 120),
-                'text'    => mb_substr($text, 0, 320),
-                'caption' => mb_substr($title !== '' ? $title : $text, 0, 120),
+                'title'       => mb_substr($title, 0, 120),
+                'text'        => mb_substr($text, 0, 320),
+                'caption'     => mb_substr($title !== '' ? $title : $text, 0, 120),
+                'image_query' => mb_substr(trim((string) (is_array($card) ? ($card['image_query'] ?? '') : '')), 0, 200),
             ];
         }
         return $out;
@@ -678,10 +713,11 @@ Mỗi slide có dạng:
   "bullets": ["ý 1", "ý 2"],
   "text": "đoạn văn / mã nguồn ngắn (dùng cho quote và content)","
   "stats":   [{"value":"96%","label":"Tỉ lệ chính xác"}],
-  "cards":   [{"title":"Tên thẻ","text":"Mô tả 1–2 câu"}],
+  "cards":   [{"title":"Tên thẻ","text":"Mô tả 1–2 câu","image_query":"(chỉ layout photo-cards) ảnh cho thẻ này"}],
   "steps":   [{"text":"Việc cần làm","desc":"Chi tiết","when":"Tuần 1"}],
   "items":   [{"text":"Dòng mục lục"}],
-  "image_query": "từ khoá tiếng Anh cho ảnh của slide này"
+  "image_query": "từ khoá tiếng Anh cho ảnh của slide này",
+  "image_side": "full|right|left|top|bottom|circle"
 }
 
 QUY TẮC CHỌN LAYOUT (rất quan trọng để slide đẹp):
@@ -699,6 +735,11 @@ QUY TẮC CHỌN LAYOUT (rất quan trọng để slide đẹp):
 - "steps" cho quy trình tuần tự (tối đa 5 bước). "timeline" cho mốc thời gian.
 - "compare" cho đối chiếu trước/sau, ưu/nhược điểm (đúng 2 thẻ).
 - "gallery" khi 3 hình ảnh minh hoạ cùng một ý (kèm image_query1/2/3).
+- "photo-cards" khi có đúng 3 ý và mỗi ý nên có ảnh riêng (3 thẻ ảnh trên, chữ dưới).
+  Đặt từ khoá ảnh cho từng thẻ trong cards[].image_query. Dùng cho slide giới thiệu
+  sản phẩm/dự án/địa điểm.
+- "portrait" khi giới thiệu một NGƯỜI: ảnh chân dung lớn bên trái, tên + mô tả bên
+  phải. Đặt image_query là ảnh chân dung ("smiling teacher portrait office lighting").
 - "agenda" cho slide mục lục (3–5 mục). "section" cho chuyển chương.
 - "quote" cho một câu phát biểu đáng nhớ (dùng "text", không dùng bullets).
 - Tránh 2 slide liên tiếp cùng layout "content".
@@ -709,6 +750,18 @@ QUY TẮC NỘI DUNG:
 - Có thể bọc **từ khoá** trong tiêu đề/bullet để tô màu nhấn (tối đa 1 cụm mỗi dòng).
 - Tiếng Việt có dấu, đúng chính tả, giọng sư phạm nhưng không khô khan.
 - 8–14 slide; nếu người dùng nói ngắn thì 5–8 slide.
+
+QUY TẮC ĐẶT ẢNH (image_side) — bạn là người thiết kế, hãy chọn cho hợp nội dung:
+- "right": ảnh panel bên phải, chữ bên trái. Mặc định, dùng nhiều nhất.
+- "left": ảnh panel bên trái, chữ bên phải. Đổi sang khi slide trước đã dùng "right"
+  để bộ slide có nhịp trái–phải, không lặp một kiểu.
+- "full": ảnh phủ toàn slide, chữ đè. Chỉ dùng cho slide mở đầu một ý lớn hoặc
+  câu chốt cảm xúc — tối đa 2 slide trong cả bộ.
+- "top": ảnh dải trên, chữ chia 2 cột phía dưới. Hợp khi có 4 ý ngắn.
+- "bottom": ảnh dải dưới, chữ phía trên. Hợp cho slide kết một mục.
+- "circle": ảnh tròn có viền nhấn, chữ bên trái. Hợp cho slide giới thiệu
+  một NGƯỜI hoặc một sản phẩm cụ thể.
+Không đặt "full" cho 2 slide liền nhau. Bỏ trống thì hệ thống tự dùng "right".
 
 QUY TẮC ẢNH (image_query):
 - Luôn viết bằng TIẾNG ANH, 3–8 từ, mô tả một CẢNH CHỤP ĐƯỢC bằng máy ảnh.
