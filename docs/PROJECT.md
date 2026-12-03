@@ -1103,8 +1103,8 @@ POST /api/ai/admin/slide/render   {kind, outline, theme, images:bool}
   └─ done  {id, size, download, preview, outline}  ← outline kèm image_file
 ```
 
-**Mỗi slide có một ảnh riêng:** trường `image_query` (tiếng Anh, 4–9 từ, mô tả
-cảnh nhìn thấy được) do LLM đề xuất. `DocumentGenerator::attachImages()` gom
+**Mỗi slide có một ảnh riêng:** trường `image_query` (tiếng Anh, 3–8 từ, mô tả
+cảnh chụp được) do LLM đề xuất. `DocumentGenerator::attachImages()` gom
 tất cả từ khoá rồi gọi `SlideImageService::findMany()` — tải **song song theo lô
 2 ảnh** để không bị dịch vụ miễn phí trả 402.
 
@@ -1117,6 +1117,15 @@ tất cả từ khoá rồi gọi `SlideImageService::findMany()` — tải **so
 Ảnh được chuẩn hoá về JPEG 1600×900 (cắt giữa, lùi 4% mỗi cạnh để bỏ watermark),
 cache theo `sha1(từ khoá|seed|style)` tại `storage/ai/images/` nên tạo lại cùng
 chủ đề không phải gọi mạng. Không tìm được ảnh thì layout tự vẽ nền gradient.
+
+**Chống ảnh sai nghĩa.** Kho ảnh thật không có gì đúng cho chủ đề lập trình, nên:
+
+- `isAbstract()` chặn hẳn kho ảnh với từ khoá như `python`, `loop`, `range`,
+  `algorithm`, `vòng lặp`, `thuật toán`, `cơ sở dữ liệu`…
+- `relevant()` chỉ nhận ảnh khi tiêu đề/tag chứa ít nhất một từ khoá (≥ 4 ký tự).
+- Slide có mã nguồn dùng layout `content` + trường `text`: `looksLikeCode()` nhận
+  diện rồi `PptxBuilder::codeBlock()` / `codeHtml()` vẽ khối code nền tối, chữ
+  đơn cách, ray nhấn — thay vì cố chèn ảnh.
 
 **Cấu hình** (`/admin/settings#slide`): bộ màu mặc định, bật/tắt sinh ảnh AI,
 API key, model, phong cách ảnh thêm vào prompt, thời gian chờ mỗi ảnh.
