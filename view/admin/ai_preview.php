@@ -1,184 +1,244 @@
-<?php /** @var array $doc @var array $outline @var array $theme */ ?>
+<?php
+/** @var array $doc @var array $outline @var array $theme */
 
-<div class="flex spread items-center mb-16 wrap gap-12">
-    <div>
-        <a class="small muted" href="/admin/ai/chat">&larr; Trợ lý AI</a>
-        <h1 style="font-size:20px;margin:6px 0 3px"><?= e($doc['title']) ?></h1>
-        <p class="muted small mb-0">
-            <?= $doc['kind'] === 'pptx' ? 'Bài trình bày' : 'Văn bản' ?> ·
-            bộ màu <?= e($theme['label']) ?> ·
-            <?= number_format((int) $doc['size_bytes'] / 1024, 1) ?> KB
-        </p>
+/**
+ * Render markdown nhẹ cho nội dung văn bản (đậm, nghiêng, code inline).
+ * AI sinh nội dung có **đậm** và `code`, nếu chỉ htmlspecialchars thì hiện literal.
+ */
+if (!function_exists('aiInline')) {
+    function aiInline(string $text): string
+    {
+        $safe = e($text);
+        $safe = preg_replace('~\*\*(.+?)\*\*~u', '<strong>$1</strong>', $safe) ?? $safe;
+        $safe = preg_replace('~(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])~u',
+            '<em>$1</em>', $safe) ?? $safe;
+        $safe = preg_replace('~`([^`]+)`~u', '<code>$1</code>', $safe) ?? $safe;
+        return $safe;
+    }
+}
+$isPptx = $doc['kind'] === 'pptx';
+$slides  = (array) ($outline['slides'] ?? []);
+$blocks  = (array) ($outline['blocks'] ?? []);
+$count   = $isPptx ? count($slides) : count($blocks);
+?>
+<link rel="stylesheet" href="<?= asset('/assets/css/ai-preview.css') ?>">
+
+<!-- ============ Thanh công cụ ============ -->
+<div class="prev-bar">
+    <div class="prev-bar-left">
+        <a class="prev-back" href="/admin/ai/chat">
+            <i class="fa-solid fa-arrow-left"></i> Trợ lý AI
+        </a>
+        <div class="prev-title-wrap">
+            <h1 class="prev-title"><?= e($doc['title']) ?></h1>
+            <div class="prev-meta">
+                <span><i class="fa-regular <?= $isPptx ? 'fa-file-powerpoint' : 'fa-file-word' ?>"></i>
+                    <?= $isPptx ? 'Bài trình bày' : 'Văn bản' ?></span>
+                <span><i class="fa-solid fa-palette"></i> <?= e($theme['label']) ?></span>
+                <span><i class="fa-solid fa-layer-group"></i> <?= $count ?> <?= $isPptx ? 'slide' : 'khối' ?></span>
+                <span><i class="fa-solid fa-database"></i>
+                    <?= number_format((int) $doc['size_bytes'] / 1024, 1) ?> KB</span>
+            </div>
+        </div>
     </div>
-    <a class="btn btn-primary" href="/admin/ai/file/<?= (int) $doc['id'] ?>">
-        <i class="fa-solid fa-download"></i> Tải về
-    </a>
+    <div class="prev-bar-right">
+        <?php if ($isPptx): ?>
+            <button class="prev-btn" type="button" id="pv-grid" title="Xem dạng lưới">
+                <i class="fa-solid fa-table-cells-large"></i>
+            </button>
+            <button class="prev-btn" type="button" id="pv-list" title="Xem từng slide lớn">
+                <i class="fa-solid fa-square"></i>
+            </button>
+        <?php endif; ?>
+        <a class="prev-btn prev-btn-primary" href="/admin/ai/file/<?= (int) $doc['id'] ?>">
+            <i class="fa-solid fa-download"></i> Tải về
+        </a>
+    </div>
 </div>
 
-<?php if ($doc['kind'] === 'pptx'): ?>
-    <?php $slides = $outline['slides'] ?? []; ?>
-    <div class="flash flash-info mb-16">
-        Xem trước <?= count($slides) ?> slide. Bản tải về là PowerPoint thật, mở được bằng
-        PowerPoint/Google Slides để chỉnh sửa tiếp.
-    </div>
+<?php if ($isPptx): ?>
+    <?php
+    $t = $theme;
+    $grad = 'linear-gradient(135deg,#' . e($t['bg']) . ' 0%,#' . e($t['bg2']) . ' 100%)';
+    ?>
 
-    <div style="display:grid;gap:18px">
+    <div class="prev-stage" id="prev-stage" data-view="grid">
         <?php foreach ($slides as $i => $s): ?>
             <?php
-            $layout = (string) ($s['layout'] ?? 'content');
-            $isCover = $layout === 'cover';
-            $isSection = $layout === 'section';
+            $lay      = (string) ($s['layout'] ?? 'content');
+            $isCover  = $lay === 'cover';
+            $isSect   = $lay === 'section';
+            $isQuote  = $lay === 'quote';
+            $isStats  = $lay === 'stats';
+            $dark     = $lay !== 'content' || true;
             ?>
-            <div style="
-                aspect-ratio:16/9;
-                border-radius:14px;
-                padding:<?= $isCover ? '46px' : '30px' ?>;
-                display:flex;flex-direction:column;
-                justify-content:<?= $isCover || $isSection ? 'center' : 'flex-start' ?>;
-                background:<?= $isCover || $isSection
-                    ? 'linear-gradient(135deg, #' . e($theme['bg']) . ' 0%, #' . e($theme['bg2']) . ' 100%)'
-                    : '#' . e($theme['bg']) ?>;
-                color:#<?= e($theme['ink']) ?>;
-                border:1px solid rgba(148,163,184,.22);
-                position:relative;overflow:hidden;
-                box-shadow:0 10px 30px rgba(15,23,42,.10);
-            ">
-                <?php if ($isCover || $isSection): ?>
-                    <span style="position:absolute;right:-70px;top:-70px;width:260px;height:260px;border-radius:50%;
-                        background:#<?= e($theme['accent']) ?>;opacity:.22"></span>
-                <?php endif; ?>
+            <div class="sl" data-index="<?= $i ?>">
+                <div class="sl-canvas" style="background:<?= ($isCover || $isSect || $isQuote) ? $grad : '#' . e($t['bg']) ?>;color:#<?= e($t['ink']) ?>">
 
-                <div style="position:absolute;right:14px;bottom:10px;font-size:11px;
-                     color:#<?= e($theme['ink_soft']) ?>"><?= $i + 1 ?>/<?= count($slides) ?></div>
+                    <?php if ($isCover || $isSect || $isQuote): ?>
+                        <span class="sl-blob" style="background:#<?= e($t['accent']) ?>"></span>
+                    <?php endif; ?>
 
-                <?php if ($isCover): ?>
-                    <div style="font-size:12px;font-weight:700;color:#<?= e($theme['accent2']) ?>;
-                         letter-spacing:.06em;margin-bottom:14px">MAI HUY HOẠT</div>
-                    <div style="font-size:28px;font-weight:800;line-height:1.22;margin-bottom:10px">
-                        <?= e((string) ($s['title'] ?? '')) ?>
-                    </div>
-                    <div style="width:70px;height:3px;background:#<?= e($theme['accent']) ?>;margin:12px 0"></div>
-                    <div style="font-size:14px;color:#<?= e($theme['ink_soft']) ?>">
-                        <?= e((string) ($s['subtitle'] ?? '')) ?>
-                    </div>
+                    <?php if ($lay === 'content'): ?>
+                        <span class="sl-topline" style="background:#<?= e($t['accent']) ?>"></span>
+                    <?php endif; ?>
 
-                <?php elseif ($isSection): ?>
-                    <div style="font-size:52px;font-weight:800;color:#<?= e($theme['accent']) ?>;
-                         line-height:1;margin-bottom:14px"><?= str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) ?></div>
-                    <div style="font-size:24px;font-weight:800;margin-bottom:8px">
-                        <?= e((string) ($s['title'] ?? '')) ?>
-                    </div>
-                    <div style="font-size:13px;color:#<?= e($theme['ink_soft']) ?>">
-                        <?= e((string) ($s['subtitle'] ?? '')) ?>
-                    </div>
+                    <span class="sl-num" style="color:#<?= e($t['ink_soft']) ?>">
+                        <?= $i + 1 ?>/<?= count($slides) ?>
+                    </span>
 
-                <?php elseif ($layout === 'quote'): ?>
-                    <div style="font-size:22px;font-style:italic;line-height:1.5">
-                        <?= e((string) ($s['text'] ?? $s['title'] ?? '')) ?>
-                    </div>
-                    <?php if (!empty($s['subtitle'])): ?>
-                        <div style="font-size:13px;margin-top:16px;color:#<?= e($theme['ink_soft']) ?>">
-                            — <?= e((string) $s['subtitle']) ?>
+                    <?php if ($isCover): ?>
+                        <span class="sl-chip" style="background:#<?= e($t['surface']) ?>;color:#<?= e($t['accent2']) ?>">
+                            MAI HUY HOẠT
+                        </span>
+                        <div class="sl-h1"><?= e((string) ($s['title'] ?? '')) ?></div>
+                        <span class="sl-rule" style="background:#<?= e($t['accent']) ?>"></span>
+                        <div class="sl-sub" style="color:#<?= e($t['ink_soft']) ?>"><?= e((string) ($s['subtitle'] ?? '')) ?></div>
+
+                    <?php elseif ($isSect): ?>
+                        <div class="sl-bignum" style="color:#<?= e($t['accent']) ?>">
+                            <?= str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) ?>
+                        </div>
+                        <span class="sl-rule" style="background:#<?= e($t['accent2']) ?>"></span>
+                        <div class="sl-h2"><?= e((string) ($s['title'] ?? '')) ?></div>
+                        <div class="sl-sub" style="color:#<?= e($t['ink_soft']) ?>"><?= e((string) ($s['subtitle'] ?? '')) ?></div>
+
+                    <?php elseif ($isQuote): ?>
+                        <span class="sl-quote-bar" style="background:#<?= e($t['accent']) ?>">
+                            <i style="background:#<?= e($t['accent2']) ?>"></i>
+                        </span>
+                        <div class="sl-quote"><?= e((string) ($s['text'] ?? $s['title'] ?? '')) ?></div>
+                        <?php if (!empty($s['subtitle'])): ?>
+                            <div class="sl-quote-by" style="color:#<?= e($t['ink_soft']) ?>">
+                                <span style="background:#<?= e($t['accent2']) ?>"></span>
+                                <?= e((string) $s['subtitle']) ?>
+                            </div>
+                        <?php endif; ?>
+
+                    <?php elseif ($isStats): ?>
+                        <div class="sl-h2" style="margin-bottom:18px"><?= e((string) ($s['title'] ?? '')) ?></div>
+                        <div class="sl-stats">
+                            <?php foreach ((array) ($s['stats'] ?? []) as $st): ?>
+                                <div class="sl-stat" style="background:#<?= e($t['surface']) ?>;border-top-color:#<?= e($t['accent']) ?>">
+                                    <b style="color:#<?= e($t['accent2']) ?>"><?= e((string) ($st['value'] ?? '')) ?></b>
+                                    <i style="color:#<?= e($t['ink_soft']) ?>"><?= e((string) ($st['label'] ?? '')) ?></i>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+
+                    <?php else: ?>
+                        <div class="sl-h2"><?= e((string) ($s['title'] ?? '')) ?></div>
+                        <span class="sl-rule-sm" style="background:#<?= e($t['accent2']) ?>"></span>
+                        <div class="sl-card" style="background:#<?= e($t['surface']) ?>;border-left-color:#<?= e($t['accent']) ?>">
+                            <ul>
+                                <?php foreach ((array) ($s['bullets'] ?? []) as $b): ?>
+                                    <li style="--dot:#<?= e($t['accent2']) ?>"><?= aiInline((string) $b) ?></li>
+                                <?php endforeach; ?>
+                                <?php if (!empty($s['text'])): ?>
+                                    <li style="--dot:#<?= e($t['ink_soft']) ?>"><?= aiInline((string) $s['text']) ?></li>
+                                <?php endif; ?>
+                            </ul>
                         </div>
                     <?php endif; ?>
 
-                <?php elseif ($layout === 'stats'): ?>
-                    <div style="font-size:21px;font-weight:800;margin-bottom:20px">
-                        <?= e((string) ($s['title'] ?? '')) ?>
-                    </div>
-                    <div style="display:grid;grid-template-columns:repeat(<?= max(1, count((array) ($s['stats'] ?? []))) ?>,1fr);gap:14px">
-                        <?php foreach ((array) ($s['stats'] ?? []) as $st): ?>
-                            <div style="background:#<?= e($theme['surface']) ?>;border-radius:12px;padding:16px;
-                                 border-top:3px solid #<?= e($theme['accent']) ?>">
-                                <div style="font-size:26px;font-weight:800;color:#<?= e($theme['accent2']) ?>">
-                                    <?= e((string) ($st['value'] ?? '')) ?>
-                                </div>
-                                <div style="font-size:12px;color:#<?= e($theme['ink_soft']) ?>;margin-top:4px">
-                                    <?= e((string) ($st['label'] ?? '')) ?>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-
-                <?php else: ?>
-                    <div style="font-size:21px;font-weight:800;margin-bottom:6px">
-                        <?= e((string) ($s['title'] ?? '')) ?>
-                    </div>
-                    <div style="width:60px;height:3px;background:#<?= e($theme['accent2']) ?>;margin:10px 0 18px"></div>
-                    <ul style="margin:0;padding-left:20px;font-size:14px;line-height:1.85">
-                        <?php foreach ((array) ($s['bullets'] ?? []) as $b): ?>
-                            <li><?= e((string) $b) ?></li>
-                        <?php endforeach; ?>
-                        <?php if (!empty($s['text'])): ?>
-                            <li style="color:#<?= e($theme['ink_soft']) ?>"><?= e((string) $s['text']) ?></li>
-                        <?php endif; ?>
-                    </ul>
-                <?php endif; ?>
+                    <span class="sl-brand" style="color:#<?= e($t['ink_soft']) ?>">Mai Huy Hoạt</span>
+                </div>
+                <div class="sl-caption">
+                    <b><?= $i + 1 ?>.</b> <?= e((string) ($s['title'] ?? $s['text'] ?? 'Slide')) ?>
+                    <span class="sl-tag"><?= e($lay) ?></span>
+                </div>
             </div>
         <?php endforeach; ?>
     </div>
 
 <?php else: ?>
-    <?php $blocks = $outline['blocks'] ?? []; ?>
-    <div class="flash flash-info mb-16">
-        Xem trước <?= count($blocks) ?> khối nội dung. Bản tải về là Word thật (.docx).
-    </div>
-    <div style="max-width:820px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:48px 52px;
-                box-shadow:0 10px 30px rgba(15,23,42,.06);line-height:1.75">
-        <div style="text-align:center;margin-bottom:34px">
-            <div style="font-size:26px;font-weight:800;margin-bottom:6px"><?= e((string) ($outline['title'] ?? '')) ?></div>
-            <?php if (!empty($outline['subtitle'])): ?>
-                <div style="font-size:13px;color:#64748b"><?= e((string) $outline['subtitle']) ?></div>
-            <?php endif; ?>
-        </div>
+    <!-- ============ Văn bản Word ============ -->
+    <div class="prev-paper-wrap">
+        <div class="prev-paper">
+            <div class="prev-paper-head">
+                <h2><?= e((string) ($outline['title'] ?? $doc['title'])) ?></h2>
+                <?php if (!empty($outline['subtitle'])): ?>
+                    <p><?= e((string) $outline['subtitle']) ?></p>
+                <?php endif; ?>
+            </div>
 
-        <?php foreach ($blocks as $b): ?>
-            <?php
-            $type = (string) ($b['type'] ?? 'p');
-            $text = (string) ($b['text'] ?? '');
-            ?>
-            <?php if ($type === 'h1'): ?>
-                <h2 style="font-size:19px;margin:24px 0 10px;color:#<?= e($theme['accent']) ?>"><?= e($text) ?></h2>
-            <?php elseif ($type === 'h2'): ?>
-                <h3 style="font-size:16.5px;margin:20px 0 8px"><?= e($text) ?></h3>
-            <?php elseif ($type === 'h3'): ?>
-                <h4 style="font-size:15px;margin:16px 0 6px"><?= e($text) ?></h4>
-            <?php elseif ($type === 'bullet'): ?>
-                <div style="padding-left:22px;position:relative;margin-bottom:6px">
-                    <span style="position:absolute;left:6px">•</span><?= e($text) ?>
-                </div>
-            <?php elseif ($type === 'number'): ?>
-                <div style="padding-left:22px;position:relative;margin-bottom:6px">
-                    <span style="position:absolute;left:2px;color:#94a3b8">–</span><?= e($text) ?>
-                </div>
-            <?php elseif ($type === 'quote'): ?>
-                <blockquote style="border-left:3px solid #<?= e($theme['accent']) ?>;margin:14px 0;
-                        padding:4px 0 4px 16px;color:#475569;font-style:italic"><?= e($text) ?></blockquote>
-            <?php elseif ($type === 'code'): ?>
-                <pre style="background:#0f172a;color:#e2e8f0;padding:14px 16px;border-radius:9px;
-                     overflow-x:auto;font-size:13px"><?= e($text) ?></pre>
-            <?php elseif ($type === 'table'): ?>
-                <table style="width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px">
-                    <?php foreach ((array) ($b['rows'] ?? []) as $ri => $row): ?>
-                        <tr>
-                            <?php foreach ((array) $row as $cell): ?>
-                                <?php if ($ri === 0): ?>
-                                    <th style="border:1px solid var(--line);padding:8px 11px;
-                                        background:#<?= e($theme['accent']) ?>;color:#fff;text-align:left">
-                                        <?= e((string) $cell) ?></th>
-                                <?php else: ?>
-                                    <td style="border:1px solid var(--line);padding:8px 11px">
-                                        <?= e((string) $cell) ?></td>
-                                <?php endif; ?>
-                            <?php endforeach; ?>
-                        </tr>
-                    <?php endforeach; ?>
-                </table>
-            <?php elseif ($type === 'pagebreak'): ?>
-                <hr style="border:none;border-top:1px dashed var(--line);margin:26px 0">
-            <?php else: ?>
-                <p style="margin:0 0 12px"><?= e($text) ?></p>
-            <?php endif; ?>
-        <?php endforeach; ?>
+            <?php foreach ($blocks as $b): ?>
+                <?php
+                $type = (string) ($b['type'] ?? 'p');
+                $text = (string) ($b['text'] ?? '');
+                ?>
+                <?php if ($type === 'h1'): ?>
+                    <h3 class="pp-h1" style="color:#<?= e($theme['accent']) ?>"><?= aiInline($text) ?></h3>
+                <?php elseif ($type === 'h2'): ?>
+                    <h4 class="pp-h2"><?= aiInline($text) ?></h4>
+                <?php elseif ($type === 'h3'): ?>
+                    <h5 class="pp-h3"><?= aiInline($text) ?></h5>
+                <?php elseif ($type === 'bullet'): ?>
+                    <div class="pp-li"><span>•</span><span><?= aiInline($text) ?></span></div>
+                <?php elseif ($type === 'number'): ?>
+                    <div class="pp-li pp-num"><span>–</span><span><?= aiInline($text) ?></span></div>
+                <?php elseif ($type === 'quote'): ?>
+                    <blockquote class="pp-quote" style="border-left-color:#<?= e($theme['accent']) ?>">
+                        <?= aiInline($text) ?>
+                    </blockquote>
+                <?php elseif ($type === 'code'): ?>
+                    <pre class="pp-code"><?= e($text) ?></pre>
+                <?php elseif ($type === 'table'): ?>
+                    <table class="pp-table">
+                        <?php foreach ((array) ($b['rows'] ?? []) as $ri => $row): ?>
+                            <tr>
+                                <?php foreach ((array) $row as $cell): ?>
+                                    <?php if ($ri === 0): ?>
+                                        <th style="background:#<?= e($theme['accent']) ?>"><?= e((string) $cell) ?></th>
+                                    <?php else: ?>
+                                        <td><?= e((string) $cell) ?></td>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                    </table>
+                <?php elseif ($type === 'pagebreak'): ?>
+                    <hr class="pp-break">
+                <?php else: ?>
+                    <p class="pp-p"><?= aiInline($text) ?></p>
+                <?php endif; ?>
+            <?php endforeach; ?>
+        </div>
     </div>
 <?php endif; ?>
+
+<script>
+(function () {
+    var stage = document.getElementById('prev-stage');
+    var gridBtn = document.getElementById('pv-grid');
+    var listBtn = document.getElementById('pv-list');
+    if (!stage) { return; }
+
+    function setView(v) {
+        stage.dataset.view = v;
+        if (gridBtn) { gridBtn.classList.toggle('is-on', v === 'grid'); }
+        if (listBtn) { listBtn.classList.toggle('is-on', v === 'list'); }
+        try { localStorage.setItem('pv-view', v); } catch (e) {}
+    }
+
+    var saved = 'grid';
+    try { saved = localStorage.getItem('pv-view') || 'grid'; } catch (e) {}
+    setView(saved);
+
+    gridBtn && gridBtn.addEventListener('click', function () { setView('grid'); });
+    listBtn && listBtn.addEventListener('click', function () { setView('list'); });
+
+    // Bấm slide để phóng to / thu nhỏ
+    stage.querySelectorAll('.sl-canvas').forEach(function (c) {
+        c.addEventListener('click', function () {
+            var cell = c.parentElement;
+            var big = cell.classList.contains('is-zoom');
+            stage.querySelectorAll('.sl.is-zoom').forEach(function (x) { x.classList.remove('is-zoom'); });
+            if (!big) {
+                cell.classList.add('is-zoom');
+                cell.scrollIntoView({block: 'center', behavior: 'smooth'});
+            }
+        });
+    });
+})();
+</script>

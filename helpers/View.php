@@ -2,19 +2,25 @@
 
 class View
 {
-    /** Render một view trong layout; $data được extract thành biến. */
-    public static function render(string $template, array $data = [], string $layout = 'layout'): void
+    /**
+     * Render một view trong layout; $data được extract thành biến.
+     *
+     * LƯU Ý: dùng tiền tố __view cho các biến nội bộ. Trước đây tham số $layout
+     * bị chính view ghi đè (view slide có biến $layout cho bố cục slide), khiến
+     * layout 'admin_layout' biến thành 'content' và trang mất toàn bộ CSS.
+     */
+    public static function render(string $template, array $data = [], string $layoutName = 'layout'): void
     {
-        $templatePath = self::path($template);
-        extract($data, EXTR_SKIP);
+        $__viewTemplatePath = self::path($template);
 
         ob_start();
-        require $templatePath;
+        extract($data, EXTR_SKIP);
+        require $__viewTemplatePath;
         $content = ob_get_clean();
 
-        $layoutPath = __DIR__ . '/../view/' . $layout . '.php';
-        if (is_file($layoutPath)) {
-            require $layoutPath;
+        $__viewLayoutPath = __DIR__ . '/../view/' . $layoutName . '.php';
+        if (is_file($__viewLayoutPath)) {
+            require $__viewLayoutPath;
         } else {
             echo $content;
         }
