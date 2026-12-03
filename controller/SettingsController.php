@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/Controller.php';
 require_once __DIR__ . '/../model/SettingRepository.php';
+require_once __DIR__ . '/../service/Ai/Theme.php';
 
 /**
  * Cài đặt hệ thống: tên miền, tích hợp website/tool bên ngoài, menu.
@@ -24,6 +25,30 @@ class SettingsController extends Controller
             'integrations' => $repo->integrations(),
             'httpHost'     => $_SERVER['HTTP_HOST'] ?? '',
         ], 'admin_layout');
+    }
+
+    /* ---------------- Slide & ảnh AI ---------------- */
+
+    /** POST /admin/settings/slide/save — cấu hình bộ màu và nguồn ảnh cho slide. */
+    public function saveSlide(): void
+    {
+        Security::requireTeacher();
+        $this->requirePost();
+        Security::verifyCsrf();
+
+        $repo = new SettingRepository();
+        $theme = (string) $this->post('ai_slide_theme');
+        $repo->putMany([
+            'ai_slide_theme'       => in_array($theme, Theme::keys(), true) ? $theme : 'midnight',
+            'ai_slide_image_ai'    => $this->post('ai_slide_image_ai') !== '' ? '1' : '0',
+            'ai_slide_image_key'   => trim((string) $this->post('ai_slide_image_key')),
+            'ai_slide_image_model' => trim((string) $this->post('ai_slide_image_model')),
+            'ai_slide_image_style' => mb_substr(trim((string) $this->post('ai_slide_image_style')), 0, 200),
+            'ai_slide_image_timeout' => (string) max(15, min(120, (int) $this->post('ai_slide_image_timeout'))),
+        ]);
+
+        $this->flash('success', 'Đã lưu cấu hình slide.');
+        $this->redirect('/admin/settings#slide');
     }
 
     /* ---------------- Tên miền ---------------- */

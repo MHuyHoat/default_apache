@@ -19,6 +19,10 @@
 9. [Bộ 119 bài tập DMOJ](#9-bộ-119-bài-tập-dmoj)
 10. [Quy trình cài đặt](#10-quy-trình-cài-đặt)
 11. [Triển khai Docker](#11-triển-khai-docker)
+11A. [Trợ lý AI & nhắc việc](#11a-trợ-lý-ai-2-phạm-vi--nhắc-việc)
+11B. [Giao diện di động](#11b-giao-diện-di-động)
+12. [Kiểm thử nhanh](#12-kiểm-thử-nhanh)
+13. [Ghi chú triển khai thực tế](#13-ghi-chú-triển-khai-thực-tế)
 
 ---
 
@@ -1057,8 +1061,12 @@ phức tạp hơn nhiều so với chạy trực tiếp trên host.
 | `service/Ai/OllamaProvider.php` | Đọc NDJSON từ `/api/chat`, bóc `message.content` từng dòng |
 | `service/Ai/DeepSeekProvider.php` | Đọc SSE `data: {...}`, bóc `choices[0].delta.content` |
 | `service/Ai/DocumentExtractor.php` | PDF (pdftotext), DOCX/PPTX (OOXML), XLSX (PhpSpreadsheet), Office cũ (LibreOffice) |
-| `service/Ai/DocumentGenerator.php` | 3 bước: `outlineOnly()` → `buildFromOutline()` → lưu `ai_generated` |
-| `service/Ai/DocxBuilder.php` / `PptxBuilder.php` | Sinh OOXML thuần, không cần thư viện ngoài |
+| `service/Ai/DocumentGenerator.php` | `outline()` → `revise()` → `buildFromOutline()`, chuẩn hoá schema + gắn ảnh |
+| `service/Ai/PptxBuilder.php` | 14 layout slide kiểu tạp chí, nhúng ảnh, hỗ trợ `**nhấn màu**` |
+| `service/Ai/DocxBuilder.php` | Sinh OOXML Word thuần, không cần thư viện ngoài |
+| `service/Ai/SlideImageService.php` | Tìm/sinh ảnh cho slide (AI → Openverse → Wikimedia), cache + chuẩn hoá 16:9 |
+| `service/Ai/Theme.php` | 10 bộ màu dùng chung cho PPTX, trang xem trước và canvas JS |
+| `assets/js/ai-slides.js` | Canvas 16:9 vẽ đúng bố cục PPTX + khung duyệt kịch bản |
 | `service/Ai/UrlImporter.php` | Nạp URL, chặn 26 domain paywall |
 
 ### 11A.2 Luồng chat admin (stream)
@@ -1074,19 +1082,73 @@ POST /api/ai/admin/stream      → SSE
 Lưu DB: `ai_messages` (role, content, tokens, cost, sources),
 `ai_attachments` (file + text đã trích), `ai_conversations` (scope='admin').
 
-### 11A.3 Luồng tạo slide có xem trực tiếp
+### 11A.3 Luồng tạo slide 3 bước (duyệt kịch bản → tạo ảnh → dựng tệp)
+
+Thiết kế theo cách Gamma/Canva làm: **chưa dựng tệp ngay**. AI đề xuất kịch bản
+trước, người dùng đọc và yêu cầu sửa, khi đồng ý mới tìm ảnh và xuất `.pptx`.
 
 ```
-POST /api/ai/admin/generate-stream   (SSE)
-   ├─ stage {reading|outline|building, message}
-   ├─ slide {index, total, slide}    ← JS render ngay ô 16:9
-   └─ done  {id, size, download, preview, outline}
+Bước 1 — soạn kịch bản (chưa có tệp)
+POST /api/ai/admin/slide/outline  {kind, prompt, attachment_ids[]}
+  → {outline:{title, subtitle, image_query, slides[]}, layouts[]}
 
-Người dùng bấm "Sửa" → nhập tiêu đề/bullet mới
-POST /api/ai/admin/generate-save     → dựng lại tệp từ outline đã sửa
+Bước 2 — sửa kịch bản (gửi lại toàn bộ outline + yêu cầu)
+POST /api/ai/admin/slide/revise   {kind, outline, instruction}
+  → {outline, changed}            ← model chỉ đổi phần được yêu cầu
+
+Bước 3 — tìm ảnh cho từng slide rồi dựng tệp (SSE)
+POST /api/ai/admin/slide/render   {kind, outline, theme, images:bool}
+  ├─ stage {images|building, message}
+  ├─ image {index, total, percent, message}   ← thanh tiến trình
+  └─ done  {id, size, download, preview, outline}  ← outline kèm image_file
 ```
 
-### 11A.4 Luồng nhắc việc
+**Mỗi slide có một ảnh riêng:** trường `image_query` (tiếng Anh, 4–9 từ, mô tả
+cảnh nhìn thấy được) do LLM đề xuất. `DocumentGenerator::attachImages()` gom
+tất cả từ khoá rồi gọi `SlideImageService::findMany()` — tải **song song theo lô
+2 ảnh** để không bị dịch vụ miễn phí trả 402.
+
+| Nguồn ảnh (theo thứ tự) | Ghi chú |
+|---|---|
+| `image.pollinations.ai` | Sinh ảnh theo mô tả, khớp chủ đề nhất. Có API key thì nhanh/ổn định hơn |
+| Openverse API | Ảnh thật giấy phép CC (Flickr…) |
+| Wikimedia Commons | Ảnh thật giấy phép tự do, dự phòng cuối |
+
+Ảnh được chuẩn hoá về JPEG 1600×900 (cắt giữa, lùi 4% mỗi cạnh để bỏ watermark),
+cache theo `sha1(từ khoá|seed|style)` tại `storage/ai/images/` nên tạo lại cùng
+chủ đề không phải gọi mạng. Không tìm được ảnh thì layout tự vẽ nền gradient.
+
+**Cấu hình** (`/admin/settings#slide`): bộ màu mặc định, bật/tắt sinh ảnh AI,
+API key, model, phong cách ảnh thêm vào prompt, thời gian chờ mỗi ảnh.
+
+### 11A.4 Bộ layout slide
+
+`PptxBuilder` và `assets/js/ai-slides.js` vẽ **cùng một bố cục** (cùng toạ độ
+tỉ lệ) để khung xem trong chat đúng bằng tệp `.pptx` sẽ tải về.
+
+| Layout | Dùng khi |
+|---|---|
+| `cover` | Bìa: ảnh phủ toàn slide + lớp phủ gradient + tiêu đề lớn |
+| `image` | Full ảnh + chữ đè — layout đẹp nhất, dùng cho ~1/3 số slide |
+| `content` | Tiêu đề + bullets, ảnh bo góc bên phải nếu có |
+| `split` | Ảnh trái 46%, panel chữ phải |
+| `stats` | 2–4 thẻ số liệu lớn |
+| `cards` | Đúng 3 thẻ nội dung có số thứ tự |
+| `steps` | Quy trình tuần tự (tối đa 5 bước, có ray nối) |
+| `gallery` | 3 ảnh + chú thích |
+| `compare` | Hai cột đối chiếu (trước/sau, ưu/nhược) |
+| `timeline` | Mốc thời gian ngang |
+| `agenda` | Mục lục đánh số |
+| `section` | Chuyển chương: số lớn + tiêu đề |
+| `quote` | Trích dẫn (thanh nhấn dọc + nhãn, canh giữa theo chiều dọc) |
+| `closing` | Kết: cảm ơn + liên hệ |
+
+Bộ màu (`Theme::all()`): `midnight`, `aurora`, `ocean`, `sunrise`, `forest`,
+`rose`, `graphite` (tối) và `canvas`, `paper`, `sky` (sáng). Trong tiêu đề/bullet
+có thể bọc `**từ khoá**` để tô màu nhấn — PPTX tách thành run riêng, JS tách
+thành `<b>` cùng màu.
+
+### 11A.5 Luồng nhắc việc
 
 ```
 POST /api/tasks/parse  {text}
@@ -1117,6 +1179,39 @@ task_notifications  ← log + chống trùng (chỉ 'sent' mới tính là đã 
 **Hiểu ngôn ngữ:** rule-based xử lý `ngày mai`, `ngày kia`, `tối nay`,
 `thứ 2…chủ nhật`, `tuần sau`, `trong N ngày/giờ`, `20/12`, `8h`, `15:30`,
 `5h chiều`. AI (nếu bật) hiểu ngữ nghĩa phức tạp hơn và trả `confidence`.
+
+---
+
+## 11B. Giao diện di động
+
+Cả hai layout đều dùng **drawer** ở màn hình hẹp, không còn kiểu dồn toàn bộ
+menu thành một hàng cuộn ngang (trước đây 21 link admin bị cắt chữ).
+
+| Breakpoint | Hành vi |
+|---|---|
+| `≤ 860px` | Nav công khai thành drawer trượt từ phải (`min(320px, 86vw)`), có nút ☰, lớp phủ mờ, đóng bằng ✕ / chạm nền / `Esc` / chọn link |
+| `≤ 900px` | Sidebar admin (`.admin-side`) thành drawer trượt từ trái (`min(290px, 84vw)`), nút ☰ nằm trong top bar, có thanh tiêu đề + nút đóng dính trên khi cuộn |
+| `≤ 860px` | Mọi `.grid[style*="grid-template-columns"]` (ví dụ `1fr 380px`) tự xếp dọc — trước đây các trang Điểm số / Học sinh / Bài viết bị tràn ngang |
+| `≤ 680px` | Lưới 2–4 cột về 1 cột, giảm padding |
+
+Chi tiết kỹ thuật đáng chú ý:
+
+- `.sl` / `.sl-in`: canvas slide dùng `aspect-ratio: 16/9` cho hộp ngoài và một
+  lớp `position: absolute` cho nội dung, chữ co theo `calc(100cqw / 60)`
+  (`container-type: inline-size`) nên tỉ lệ chữ/khung luôn bằng bản `.pptx`.
+- Drawer đóng vẫn nằm ngoài khung phải → `html, body { overflow-x: clip }` để
+  không sinh vùng cuộn ngang (khác `hidden`, `clip` không tạo scroll container
+  nên header `sticky` vẫn hoạt động).
+- Vùng chạm của link trong drawer tối thiểu 44px; có `aria-expanded`,
+  `aria-controls`, đổi `aria-label` theo trạng thái, và tôn trọng
+  `prefers-reduced-motion`.
+
+Kiểm tra nhanh (không cần mở DevTools) — mở Console ở chế độ mobile:
+
+```js
+// Mọi trang phải trả về 0 (không có cuộn ngang ngoài ý muốn)
+document.documentElement.scrollWidth - window.innerWidth
+```
 
 ---
 

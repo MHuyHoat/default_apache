@@ -36,6 +36,7 @@ dmoj/run/
 # ===== AI sinh tài liệu & tệp người dùng gửi =====
 storage/ai/generated/
 storage/ai/uploads/
+storage/ai/images/
 storage/logs/
 storage/images/
 storage/judge/

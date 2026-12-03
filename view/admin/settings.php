@@ -258,6 +258,114 @@ function fillCurrent(a) {
     </form>
 </div>
 
+<!-- ================= SLIDE & ẢNH AI ================= -->
+<?php
+$themeList = Theme::all();
+$curTheme  = (string) ($settings['ai_slide_theme'] ?? 'midnight');
+$imgAi     = (string) ($settings['ai_slide_image_ai'] ?? '1') === '1';
+?>
+<div class="card mb-24" id="slide" style="margin-top:28px">
+    <h2 style="font-size:15px;margin:0 0 4px"><i class="fa-solid fa-wand-magic-sparkles"></i> Slide &amp; ảnh AI</h2>
+    <p class="muted small" style="margin:0 0 18px">
+        Bộ màu mặc định và nguồn ảnh cho tính năng tạo slide trong
+        <a href="/admin/ai/chat">Trợ lý AI</a>. Mỗi slide sẽ tự tìm hoặc sinh một ảnh
+        đúng chủ đề dựa trên từ khoá tiếng Anh do AI đề xuất.
+    </p>
+
+    <form method="post" action="/admin/settings/slide/save">
+        <?= Security::csrfField() ?>
+
+        <div class="field">
+            <label>Bộ màu mặc định</label>
+            <div class="slide-themes">
+                <?php foreach ($themeList as $key => $t): ?>
+                    <label class="slide-theme <?= $curTheme === $key ? 'is-on' : '' ?>">
+                        <input type="radio" name="ai_slide_theme" value="<?= e($key) ?>"
+                               <?= $curTheme === $key ? 'checked' : '' ?>>
+                        <span class="slide-theme-swatch" style="background:<?= e($t['css_grad']) ?>"></span>
+                        <b><?= e($t['label']) ?></b>
+                        <small><?= e($t['desc']) ?></small>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+        </div>
+
+        <div class="field">
+            <label>Nguồn ảnh</label>
+            <label class="check-line" style="margin-bottom:8px">
+                <input type="checkbox" name="ai_slide_image_ai" value="1" <?= $imgAi ? 'checked' : '' ?>>
+                <span>Sinh ảnh bằng AI theo mô tả (khuyến nghị — ảnh khớp chủ đề nhất).
+                    Nếu tắt, hệ thống chỉ tìm ảnh có sẵn từ kho ảnh giấy phép tự do.</span>
+            </label>
+            <div class="hint">
+                Dịch vụ sinh ảnh miễn phí giới hạn số ảnh mỗi phút, nên bộ 10 slide mất khoảng 1 phút.
+                Có API key thì nhanh và ổn định hơn nhiều.
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="field">
+                <label>API key sinh ảnh (tuỳ chọn)</label>
+                <input class="input" type="text" name="ai_slide_image_key"
+                       value="<?= e($settings['ai_slide_image_key'] ?? '') ?>"
+                       placeholder="pollinations_xxx" autocomplete="off">
+                <div class="hint">Lấy tại <code>enter.pollinations.ai</code>. Để trống vẫn dùng được bản miễn phí.</div>
+            </div>
+            <div class="field">
+                <label>Model sinh ảnh (tuỳ chọn)</label>
+                <input class="input" type="text" name="ai_slide_image_model"
+                       value="<?= e($settings['ai_slide_image_model'] ?? '') ?>"
+                       placeholder="flux / turbo / kontext">
+                <div class="hint">Để trống dùng model mặc định của dịch vụ.</div>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="field">
+                <label>Phong cách ảnh thêm vào prompt</label>
+                <input class="input" type="text" name="ai_slide_image_style"
+                       value="<?= e($settings['ai_slide_image_style'] ?? '') ?>"
+                       placeholder="professional editorial photograph, cinematic lighting">
+                <div class="hint">Áp dụng cho mọi ảnh để bộ slide có tông thống nhất.</div>
+            </div>
+            <div class="field">
+                <label>Chờ tối đa mỗi ảnh (giây)</label>
+                <input class="input" type="number" name="ai_slide_image_timeout" min="15" max="120"
+                       value="<?= e($settings['ai_slide_image_timeout'] ?? '35') ?>">
+            </div>
+        </div>
+
+        <button class="btn btn-primary" type="submit">
+            <i class="fa-solid fa-floppy-disk"></i> Lưu cấu hình slide
+        </button>
+    </form>
+</div>
+
+<style>
+.slide-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.slide-theme {
+    display: block; border: 2px solid var(--line); border-radius: 11px; padding: 9px;
+    cursor: pointer; transition: .14s; background: #fff;
+}
+.slide-theme:hover { border-color: #c7d2fe; }
+.slide-theme.is-on { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(79,70,229,.1); }
+.slide-theme input { position: absolute; opacity: 0; pointer-events: none; }
+.slide-theme-swatch { display: block; height: 38px; border-radius: 7px; margin-bottom: 7px; }
+.slide-theme b { display: block; font-size: 12.5px; }
+.slide-theme small { font-size: 11px; color: var(--muted, #64748b); line-height: 1.4; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+document.querySelectorAll('.slide-theme input').forEach(function (input) {
+    input.addEventListener('change', function () {
+        document.querySelectorAll('.slide-theme').forEach(function (l) { l.classList.remove('is-on'); });
+        input.closest('.slide-theme').classList.add('is-on');
+    });
+});
+</script>
+
 <script>
 document.querySelectorAll('.access-opt input[type="checkbox"]').forEach(function (input) {
     input.addEventListener('change', function () {

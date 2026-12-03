@@ -51,7 +51,7 @@ $current = basename(parse_url($_SERVER['REQUEST_URI'] ?? '/admin', PHP_URL_PATH)
 </head>
 <body class="hub admin">
 <div class="admin-shell">
-    <aside class="admin-side">
+    <aside class="admin-side" id="admin-side">
         <a class="hub-brand" href="/" style="padding:0 8px 18px">
             <span class="mark">MH</span><span>Hub Admin</span>
         </a>
@@ -80,13 +80,26 @@ $current = basename(parse_url($_SERVER['REQUEST_URI'] ?? '/admin', PHP_URL_PATH)
             <a href="/" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Xem trang công khai</a>
             <a href="/admin/logout"><i class="fa-solid fa-right-from-bracket"></i> Đăng xuất</a>
         </div>
+        <div class="admin-side-head">
+            <span class="admin-side-title"><i class="fa-solid fa-bars"></i> Menu</span>
+            <button class="admin-side-close" type="button" id="admin-side-close" aria-label="Đóng menu">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
     </aside>
+    <div class="admin-side-scrim" id="admin-side-scrim" hidden></div>
 
     <div class="admin-main">
         <header class="admin-top">
-            <div>
-                <div class="small muted">Xin chào,</div>
-                <b><?= e($user['full_name'] ?: $user['username']) ?></b>
+            <div class="flex gap-12 items-center">
+                <button class="admin-burger" type="button" id="admin-burger"
+                        aria-label="Mở menu" aria-expanded="false" aria-controls="admin-side">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <div>
+                    <div class="small muted">Xin chào,</div>
+                    <b><?= e($user['full_name'] ?: $user['username']) ?></b>
+                </div>
             </div>
             <div class="flex gap-8 items-center">
                 <a class="btn btn-ghost btn-sm" href="/admin/submissions">
@@ -112,5 +125,47 @@ $current = basename(parse_url($_SERVER['REQUEST_URI'] ?? '/admin', PHP_URL_PATH)
         </div>
     </div>
 </div>
+
+<script>
+/* Sidebar admin thành drawer trên điện thoại thay vì một hàng link cuộn ngang. */
+(function () {
+    var side = document.getElementById('admin-side');
+    var burger = document.getElementById('admin-burger');
+    var close = document.getElementById('admin-side-close');
+    var scrim = document.getElementById('admin-side-scrim');
+    if (!side || !burger) { return; }
+
+    function setOpen(open) {
+        side.classList.toggle('is-open', open);
+        burger.classList.toggle('is-active', open);
+        burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        burger.setAttribute('aria-label', open ? 'Đóng menu' : 'Mở menu');
+        burger.innerHTML = open
+            ? '<i class="fa-solid fa-xmark"></i>'
+            : '<i class="fa-solid fa-bars"></i>';
+        if (scrim) { scrim.hidden = !open; }
+        document.body.classList.toggle('admin-nav-open', open);
+    }
+
+    burger.addEventListener('click', function () {
+        setOpen(!side.classList.contains('is-open'));
+    });
+    if (close) { close.addEventListener('click', function () { setOpen(false); }); }
+    if (scrim) { scrim.addEventListener('click', function () { setOpen(false); }); }
+
+    side.querySelectorAll('.admin-nav a').forEach(function (a) {
+        a.addEventListener('click', function () { setOpen(false); });
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { setOpen(false); }
+    });
+
+    var mq = window.matchMedia('(min-width: 901px)');
+    (mq.addEventListener ? mq.addEventListener.bind(mq, 'change') : mq.addListener.bind(mq))(
+        function () { if (mq.matches) { setOpen(false); } }
+    );
+})();
+</script>
 </body>
 </html>

@@ -153,11 +153,12 @@
 <div class="aic-modal" id="aic-modal">
     <div class="aic-modal-box">
         <h3 id="aic-modal-title">Tạo tài liệu</h3>
-        <p>AI sẽ soạn dàn ý rồi dựng tệp thật, tải về mở được bằng Word/PowerPoint.</p>
+        <p>AI soạn kịch bản trước để thầy duyệt và chỉnh sửa. Khi đã hài lòng, bấm
+            <b>Tạo slide</b> để AI tìm ảnh cho từng slide rồi dựng tệp thật.</p>
 
         <div class="aic-field">
-            <label>Yêu cầu</label>
-            <textarea id="aic-gen-prompt" placeholder="VD: Giáo án Tin học lớp 8 bài Thuật toán, có mục tiêu, tiến trình dạy, bài tập về nhà."></textarea>
+            <label>Yêu cầu / chủ đề</label>
+            <textarea id="aic-gen-prompt" placeholder="VD: Bộ slide giới thiệu hệ thống quản lý kho thông minh cho buổi họp phụ huynh: vấn đề, giải pháp AI, quy trình nhập kho, kết quả thử nghiệm, lộ trình triển khai."></textarea>
         </div>
 
         <div class="aic-field">
@@ -183,7 +184,7 @@
             <label>Bộ màu</label>
             <div class="aic-themes" id="aic-themes">
                 <?php foreach ($themes as $key => $t): ?>
-                    <div class="aic-theme <?= $key === 'aurora' ? 'is-on' : '' ?>" data-theme="<?= e($key) ?>">
+                    <div class="aic-theme <?= $key === ($defaultTheme ?? 'midnight') ? 'is-on' : '' ?>" data-theme="<?= e($key) ?>">
                         <div class="aic-theme-preview" style="background:<?= e($t['css_grad']) ?>">
                             <?= e($t['label']) ?>
                         </div>
@@ -196,7 +197,7 @@
 
         <div class="flex gap-8" style="margin-top:18px">
             <button class="btn btn-primary" type="button" id="aic-gen-run">
-                <i class="fa-solid fa-wand-magic-sparkles"></i> Tạo tài liệu
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Soạn kịch bản
             </button>
             <button class="btn btn-ghost" type="button" id="aic-gen-cancel">Huỷ</button>
         </div>
@@ -209,7 +210,9 @@
 window.AIC_CONFIG = {
     csrf: <?= json_encode(Security::csrfToken()) ?>,
     providers: <?= json_encode($providers, JSON_UNESCAPED_UNICODE) ?>,
-    theme: <?= json_encode(Database::setting('ai_slide_theme', 'aurora')) ?>,
+    theme: <?= json_encode($defaultTheme ?? 'midnight') ?>,
+    brand: <?= json_encode($brand ?? 'Mai Huy Hoạt') ?>,
+    imagesEnabled: <?= !empty($imagesEnabled) ? 'true' : 'false' ?>,
     initialModel: <?= json_encode($scope['model']) ?>,
 };
 </script>

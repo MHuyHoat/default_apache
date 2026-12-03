@@ -6,17 +6,30 @@ require_once __DIR__ . '/AiManager.php';
 require_once __DIR__ . '/DocxBuilder.php';
 require_once __DIR__ . '/PptxBuilder.php';
 require_once __DIR__ . '/Theme.php';
+require_once __DIR__ . '/SlideImageService.php';
 
 /**
  * Sinh Word / PowerPoint từ yêu cầu tiếng Việt.
  *
- * Luồng: yêu cầu → LLM trả JSON outline (đã kiểm tra schema) → builder dựng tệp.
+ * Luồng thiết kế 3 bước (giống Gamma/Canva):
+ *   1. outline()   — AI đề xuất kịch bản: mỗi slide có tiêu đề, ý chính, gợi ý
+ *                    hình ảnh (từ khoá tiếng Anh) và layout phù hợp.
+ *   2. Người dùng xem, yêu cầu chỉnh sửa → revise() sửa đúng phần được yêu cầu.
+ *   3. Người dùng xác nhận → buildFromOutline() tìm ảnh cho từng slide rồi dựng
+ *                    tệp .pptx/.docx thật.
+ *
  * Nếu LLM trả JSON hỏng, tự sửa một lần rồi lùi về outline dự phòng để không
  * bao giờ trả về tệp rỗng cho người dùng.
  */
 class DocumentGenerator
 {
-    private const STORAGE = '/../../storage/ai/generated';
+    private const STORAGE = '/var/www/root/storage/ai/generated';
+
+    /** Layout hợp lệ cho slide — dùng chung với PptxBuilder và JS. */
+    public const LAYOUTS = [
+        'cover', 'image', 'content', 'split', 'stats', 'cards', 'steps',
+        'gallery', 'compare', 'timeline', 'agenda', 'section', 'quote', 'closing',
+    ];
 
     private AiManager $ai;
 
@@ -25,10 +38,87 @@ class DocumentGenerator
         $this->ai = $ai ?? new AiManager();
     }
 
+    /* =========================================================
+       Bước 1 — dàn ý
+       ========================================================= */
+
     /**
-     * @param string $kind 'docx' | 'pptx'
-     * @return array{id:int,kind:string,title:string,theme:string,file_name:string,size:int,outline:array}
+     * Sinh dàn ý (chưa tạo tệp). Dùng cho chế độ xem trước & duyệt kịch bản.
+     *
+     * @return array{title:string,subtitle:string,slides?:array,blocks?:array}
      */
+    public function outline(string $kind, string $prompt, string $extraContext = '', array $opts = []): array
+    {
+        $kind = $kind === 'pptx' ? 'pptx' : 'docx';
+        $scope = $this->ai->forScope('admin');
+
+        $outline = $this->ask($scope['provider'], $scope['model'], $kind, $prompt, $extraContext, $opts);
+        return $this->normalize($kind, $outline, $prompt);
+    }
+
+    /** Giữ tên cũ để code/route hiện tại không vỡ. */
+    public function outlineOnly(string $kind, string $prompt, string $extraContext = ''): array
+    {
+        return $this->outline($kind, $prompt, $extraContext);
+    }
+
+    /* =========================================================
+       Bước 2 — sửa kịch bản theo yêu cầu
+       ========================================================= */
+
+    /**
+     * Sửa dàn ý theo yêu cầu của người dùng ("thêm slide về chi phí", "bớt chữ"…).
+     *
+     * Gửi lại toàn bộ outline hiện tại kèm yêu cầu và bắt model trả JSON đã sửa,
+     * nhờ vậy nó chỉ đổi phần cần đổi và giữ nguyên phần còn lại.
+     */
+    public function revise(string $kind, array $outline, string $instruction, string $extraContext = ''): array
+    {
+        $kind = $kind === 'pptx' ? 'pptx' : 'docx';
+        $scope = $this->ai->forScope('admin');
+
+        $system = $kind === 'pptx' ? $this->pptxPrompt() : $this->docxPrompt();
+        $system .= "\n\nBẠN ĐANG SỬA MỘT KỊCH BẢN ĐÃ CÓ. Chỉ thay đổi đúng phần người dùng yêu cầu, "
+            . 'giữ nguyên các slide/khối khác. Trả về TOÀN BỘ JSON đã sửa, đúng schema.';
+
+        $user = "KỊCH BẢN HIỆN TẠI:\n" . json_encode($outline, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+            . "\n\nYÊU CẦU CHỈNH SỬA:\n" . $instruction;
+        if ($extraContext !== '') {
+            $user .= "\n\n=== TƯ LIỆU THAM KHẢO ===\n" . $extraContext;
+        }
+
+        $messages = [
+            ['role' => 'system', 'content' => $system],
+            ['role' => 'user',   'content' => $user],
+        ];
+
+        try {
+            $res = $scope['provider']->chat($scope['model'], $messages, ['temperature' => 0.35, 'max_tokens' => 6000]);
+            $parsed = $this->parseJson((string) $res['content']);
+        } catch (Throwable) {
+            $parsed = null;
+        }
+
+        // Model lỗi/trả rác → giữ nguyên kịch bản cũ thay vì làm mất nội dung
+        if ($parsed === null) {
+            return $this->normalize($kind, $outline, 'Kịch bản');
+        }
+
+        // Nếu model trả JSON rỗng/hỏng cấu trúc thì vẫn giữ bản cũ
+        if ($kind === 'pptx' && empty($parsed['slides'])) {
+            return $this->normalize($kind, $outline, 'Kịch bản');
+        }
+        if ($kind === 'docx' && empty($parsed['blocks'])) {
+            return $this->normalize($kind, $outline, 'Kịch bản');
+        }
+
+        return $this->normalize($kind, $parsed, 'Kịch bản');
+    }
+
+    /* =========================================================
+       Bước 3 — dựng tệp
+       ========================================================= */
+
     /**
      * Sinh tài liệu hoàn chỉnh trong một lần gọi (dùng cho API không stream).
      *
@@ -37,55 +127,50 @@ class DocumentGenerator
     public function generate(
         string $kind,
         string $prompt,
-        string $theme = 'aurora',
+        string $theme = 'midnight',
         int $conversationId = 0,
         string $extraContext = ''
     ): array {
-        $outline = $this->outlineOnly($kind, $prompt, $extraContext);
+        $outline = $this->outline($kind, $prompt, $extraContext);
         $built = $this->buildFromOutline($kind, $outline, $theme, $conversationId, $prompt);
         $built['outline'] = $outline;
         return $built;
     }
 
     /**
-     * Chỉ sinh dàn ý (dùng cho chế độ xem trực tiếp từng slide).
-     * @return array Outline đã chuẩn hoá theo schema của builder
-     */
-    public function outlineOnly(string $kind, string $prompt, string $extraContext = ''): array
-    {
-        $kind = $kind === 'pptx' ? 'pptx' : 'docx';
-        $scope = $this->ai->forScope('admin');
-
-        return $this->askOutline($scope['provider'], $scope['model'], $kind, $prompt, $extraContext);
-    }
-
-    /**
      * Dựng tệp từ outline có sẵn (đã có thể được người dùng chỉnh sửa).
-     * @return array{id:int,kind:string,title:string,theme:string,file_name:string,size:int}
+     *
+     * @param array $opts ['images'=>bool, 'on_progress'=>callable(int,array):void]
+     * @return array{id:int,kind:string,title:string,theme:string,file_name:string,size:int,outline:array}
      */
     public function buildFromOutline(
         string $kind,
         array $outline,
-        string $theme = 'aurora',
+        string $theme = 'midnight',
         int $conversationId = 0,
-        string $promptFallback = ''
+        string $promptFallback = '',
+        array $opts = []
     ): array {
         $kind  = $kind === 'pptx' ? 'pptx' : 'docx';
-        $theme = array_key_exists($theme, Theme::all()) ? $theme : 'aurora';
+        $theme = array_key_exists($theme, Theme::all()) ? $theme : 'midnight';
 
         // Chuẩn hoá lại: người dùng có thể đã sửa tay trên giao diện
         $outline = $this->normalize($kind, $outline, $promptFallback !== '' ? $promptFallback : 'Tài liệu');
         $title   = (string) ($outline['title'] ?? 'Tai lieu');
 
+        if ($kind === 'pptx') {
+            $outline = $this->attachImages($outline, $opts);
+        }
+
         $binary = $kind === 'pptx'
-            ? (new PptxBuilder($theme, 'Mai Huy Hoạt'))->build($outline['slides'] ?? [])
+            ? (new PptxBuilder($theme, $this->brandName()))->build($outline['slides'] ?? [])
             : (new DocxBuilder($theme))->build(
                 $outline['title'] ?? 'Tài liệu',
                 $outline['blocks'] ?? [],
                 (string) ($outline['subtitle'] ?? '')
             );
 
-        $dir = __DIR__ . self::STORAGE;
+        $dir = self::STORAGE;
         if (!is_dir($dir)) {
             @mkdir($dir, 0775, true);
         }
@@ -120,15 +205,115 @@ class DocumentGenerator
         ];
     }
 
+    /**
+     * Tìm ảnh cho từng slide dựa trên "image_query" do AI đề xuất.
+     * Ảnh lỗi/không tìm được thì bỏ trống — layout tự vẽ nền gradient thay thế.
+     * Tất cả ảnh được tải song song nên thời gian ~ ảnh chậm nhất.
+     */
+    private function attachImages(array $outline, array $opts): array
+    {
+        $wantImages = ($opts['images'] ?? true) !== false;
+        $onProgress = $opts['on_progress'] ?? null;
+        $total = count($outline['slides']);
+
+        if (!$wantImages) {
+            foreach ($outline['slides'] as $i => $s) {
+                $outline['slides'][$i]['image_file'] = '';
+            }
+            if ($onProgress) {
+                $onProgress($total, $total);
+            }
+            return $outline;
+        }
+
+        $service = new SlideImageService();
+        $deckQuery = trim((string) ($outline['image_query'] ?? '')) ?: (string) ($outline['title'] ?? '');
+
+        // Gom yêu cầu ảnh: khoá "i" cho ảnh chính, "i-1..i-3" cho layout gallery
+        $requests = [];
+        foreach ($outline['slides'] as $i => $slide) {
+            $layout = (string) ($slide['layout'] ?? 'content');
+            $needsImage = in_array($layout, ['cover', 'image', 'split', 'gallery', 'section', 'quote', 'closing'], true);
+            $query = trim((string) ($slide['image_query'] ?? ''));
+
+            if (!$needsImage && $query === '') {
+                continue;
+            }
+            if ($query === '') {
+                $query = $deckQuery;
+            }
+
+            if ($layout === 'gallery') {
+                foreach ([1, 2, 3] as $k) {
+                    $q = trim((string) ($slide['image_query' . $k] ?? ''));
+                    $requests[$i . '-' . $k] = $q !== '' ? $q : $query . ', ' . ($k === 1 ? 'detail' : ($k === 2 ? 'wide' : 'people'));
+                }
+            } else {
+                $requests[(string) $i] = $query;
+            }
+        }
+
+        $files = $requests ? $service->findMany($requests, $deckQuery, $onProgress) : [];
+        if ($onProgress && !$requests) {
+            $onProgress($total, $total);
+        }
+
+        foreach ($outline['slides'] as $i => $slide) {
+            $layout = (string) ($slide['layout'] ?? 'content');
+            if (isset($files[(string) $i])) {
+                $outline['slides'][$i]['image_file'] = $files[(string) $i];
+            } else {
+                $outline['slides'][$i]['image_file'] = '';
+            }
+
+            if ($layout === 'gallery') {
+                foreach ([1, 2, 3] as $k) {
+                    $f = $files[$i . '-' . $k] ?? '';
+                    $outline['slides'][$i]['image_file' . $k] = $f;
+                    if (isset($outline['slides'][$i]['items'][$k - 1]) && is_array($outline['slides'][$i]['items'][$k - 1])) {
+                        $outline['slides'][$i]['items'][$k - 1]['image_file'] = $f;
+                    }
+                }
+                $outline['slides'][$i]['image_file'] = $outline['slides'][$i]['image_file1'] ?? '';
+            }
+        }
+
+        return $outline;
+    }
+
+    /** Tên hiển thị trên footer slide — lấy từ cài đặt site, có fallback. */
+    private function brandName(): string
+    {
+        $name = (string) (Database::setting('site_owner', '') ?: Database::setting('site_name', '') ?: '');
+        return $name !== '' ? $name : 'Mai Huy Hoạt';
+    }
+
+    private function slugToQuery(string $text): string
+    {
+        $text = trim($text);
+        return $text !== '' ? $text : 'modern education technology';
+    }
+
     /* =========================================================
        Gọi LLM lấy outline
        ========================================================= */
 
-    private function askOutline(ChatProvider $provider, string $model, string $kind, string $prompt, string $extra): array
-    {
-        $system = $kind === 'pptx'
-            ? $this->pptxPrompt()
-            : $this->docxPrompt();
+    private function ask(
+        ChatProvider $provider,
+        string $model,
+        string $kind,
+        string $prompt,
+        string $extra,
+        array $opts = []
+    ): array {
+        $system = $kind === 'pptx' ? $this->pptxPrompt() : $this->docxPrompt();
+
+        if (!empty($opts['slides'])) {
+            $system .= "\n\nSố lượng slide mong muốn: khoảng " . (int) $opts['slides'] . ' slide.';
+        }
+        if (!empty($opts['audience'])) {
+            $system .= "\nĐối tượng người xem: " . (string) $opts['audience'] . '.';
+        }
 
         $user = $prompt;
         if ($extra !== '') {
@@ -142,16 +327,16 @@ class DocumentGenerator
 
         $raw = '';
         try {
-            $res = $provider->chat($model, $messages, ['temperature' => 0.5, 'max_tokens' => 4000]);
+            $res = $provider->chat($model, $messages, ['temperature' => 0.55, 'max_tokens' => 6000]);
             $raw = (string) $res['content'];
-        } catch (Throwable $th) {
+        } catch (Throwable) {
             // Không gọi được model -> dựng outline tối thiểu từ chính yêu cầu
             return $this->fallbackOutline($kind, $prompt);
         }
 
         $outline = $this->parseJson($raw);
         if ($outline !== null) {
-            return $this->normalize($kind, $outline, $prompt);
+            return $outline;
         }
 
         // Thử lại 1 lần với yêu cầu "chỉ trả JSON"
@@ -159,10 +344,10 @@ class DocumentGenerator
             $messages[] = ['role' => 'assistant', 'content' => $raw];
             $messages[] = ['role' => 'user', 'content' => 'Câu trả lời trên không phải JSON hợp lệ. '
                 . 'Hãy trả lại CHỈ một object JSON đúng schema, không thêm chữ nào khác.'];
-            $res = $provider->chat($model, $messages, ['temperature' => 0.1, 'max_tokens' => 4000]);
+            $res = $provider->chat($model, $messages, ['temperature' => 0.1, 'max_tokens' => 6000]);
             $outline = $this->parseJson((string) $res['content']);
             if ($outline !== null) {
-                return $this->normalize($kind, $outline, $prompt);
+                return $outline;
             }
         } catch (Throwable) {
             // bỏ qua, dùng fallback
@@ -199,51 +384,102 @@ class DocumentGenerator
     private function normalize(string $kind, array $outline, string $prompt): array
     {
         if ($kind === 'pptx') {
-            $slides = [];
-            foreach ((array) ($outline['slides'] ?? []) as $s) {
-                if (!is_array($s)) {
-                    continue;
-                }
-                $layout = (string) ($s['layout'] ?? 'content');
-                if (!in_array($layout, ['cover', 'section', 'content', 'quote', 'stats', 'image'], true)) {
-                    $layout = 'content';
-                }
-                $slide = [
-                    'layout'   => $layout,
-                    'title'    => mb_substr((string) ($s['title'] ?? ''), 0, 160),
-                    'subtitle' => mb_substr((string) ($s['subtitle'] ?? ''), 0, 200),
-                    'text'     => mb_substr((string) ($s['text'] ?? ''), 0, 600),
-                    'bullets'  => array_slice(array_map(
-                        static fn($b): string => mb_substr((string) $b, 0, 300),
-                        (array) ($s['bullets'] ?? [])
-                    ), 0, 8),
-                    'stats'    => array_slice((array) ($s['stats'] ?? []), 0, 3),
-                ];
-                // Bỏ bullet rỗng
-                $slide['bullets'] = array_values(array_filter($slide['bullets'], static fn($b) => trim($b) !== ''));
-                $slides[] = $slide;
+            return $this->normalizeSlides($outline, $prompt);
+        }
+        return $this->normalizeBlocks($outline, $prompt);
+    }
+
+    private function normalizeSlides(array $outline, string $prompt): array
+    {
+        $slides = [];
+        $sectionNo = 0;
+
+        foreach ((array) ($outline['slides'] ?? []) as $s) {
+            if (!is_array($s)) {
+                continue;
+            }
+            $layout = strtolower(trim((string) ($s['layout'] ?? 'content')));
+            // Nhận cả tên cũ/na ná để không mất nội dung khi model đặt tên khác
+            $alias = [
+                'title' => 'cover', 'intro' => 'cover', 'bullet' => 'content', 'bullets' => 'content',
+                'list' => 'content', 'twocolumn' => 'split', 'two-column' => 'split',
+                'card' => 'cards', 'stat' => 'stats', 'step' => 'steps', 'photo' => 'image',
+                'picture' => 'image', 'fullimage' => 'image', 'gallery3' => 'gallery',
+                'comparison' => 'compare', 'table' => 'compare', 'roadmap' => 'timeline',
+                'toc' => 'agenda', 'outline' => 'agenda', 'divider' => 'section',
+                'end' => 'closing', 'thanks' => 'closing', 'thankyou' => 'closing',
+            ];
+            $layout = $alias[$layout] ?? $layout;
+            if (!in_array($layout, self::LAYOUTS, true)) {
+                $layout = 'content';
+            }
+            if ($layout === 'section') {
+                $sectionNo++;
             }
 
-            if (!$slides) {
-                return $this->fallbackOutline('pptx', $prompt);
-            }
-            // Slide đầu luôn là cover nếu chưa có
-            if (($slides[0]['layout'] ?? '') !== 'cover') {
-                array_unshift($slides, [
-                    'layout' => 'cover',
-                    'title' => (string) ($outline['title'] ?? $prompt),
-                    'subtitle' => (string) ($outline['subtitle'] ?? ''),
-                    'bullets' => [], 'text' => '', 'stats' => [],
-                ]);
-            }
-            return [
-                'title'    => mb_substr((string) ($outline['title'] ?? $slides[0]['title'] ?? 'Bài trình bày'), 0, 160),
-                'subtitle' => mb_substr((string) ($outline['subtitle'] ?? ''), 0, 200),
-                'slides'   => array_slice($slides, 0, 30),
+            $slide = [
+                'layout'      => $layout,
+                'title'       => mb_substr((string) ($s['title'] ?? ''), 0, 160),
+                'subtitle'    => mb_substr((string) ($s['subtitle'] ?? $s['caption'] ?? ''), 0, 260),
+                'text'        => mb_substr((string) ($s['text'] ?? $s['body'] ?? ''), 0, 800),
+                'bullets'     => array_slice(array_map(
+                    static fn($b): string => mb_substr(trim((string) (is_array($b) ? ($b['text'] ?? '') : $b)), 0, 320),
+                    (array) ($s['bullets'] ?? $s['points'] ?? [])
+                ), 0, 8),
+                'stats'       => $this->normalizeStats($s['stats'] ?? []),
+                'cards'       => $this->normalizeCards($s['cards'] ?? []),
+                'steps'       => $this->normalizeSteps($s['steps'] ?? $s['items'] ?? []),
+                'items'       => $this->normalizeCards($s['items'] ?? []),
+                'image_query' => mb_substr(trim((string) ($s['image_query'] ?? $s['image'] ?? $s['visual'] ?? '')), 0, 200),
+                '_section_no' => $sectionNo,
             ];
+
+            // Từ khoá cho từng ảnh của layout gallery
+            foreach ([1, 2, 3] as $k) {
+                $q = trim((string) ($s['image_query' . $k] ?? ''));
+                if ($q !== '') {
+                    $slide['image_query' . $k] = mb_substr($q, 0, 200);
+                }
+            }
+
+            $slide['bullets'] = array_values(array_filter($slide['bullets'], static fn($b) => trim((string) $b) !== ''));
+
+            // Bỏ slide hoàn toàn rỗng (model đôi khi trả slide trống)
+            $empty = $slide['title'] === '' && $slide['text'] === '' && !$slide['bullets']
+                && !$slide['stats'] && !$slide['cards'] && !$slide['items'] && $slide['subtitle'] === '';
+            if ($empty) {
+                continue;
+            }
+
+            $slides[] = $slide;
         }
 
-        // docx
+        if (!$slides) {
+            return $this->fallbackOutline('pptx', $prompt);
+        }
+
+        // Slide đầu luôn là cover
+        if (($slides[0]['layout'] ?? '') !== 'cover') {
+            array_unshift($slides, [
+                'layout' => 'cover',
+                'title' => (string) ($outline['title'] ?? $prompt),
+                'subtitle' => (string) ($outline['subtitle'] ?? ''),
+                'bullets' => [], 'text' => '', 'stats' => [], 'cards' => [], 'steps' => [],
+                'items' => [], 'image_query' => (string) ($outline['image_query'] ?? ''),
+                '_section_no' => 0,
+            ]);
+        }
+
+        return [
+            'title'       => mb_substr((string) ($outline['title'] ?? $slides[0]['title'] ?? 'Bài trình bày'), 0, 160),
+            'subtitle'    => mb_substr((string) ($outline['subtitle'] ?? ''), 0, 260),
+            'image_query' => mb_substr(trim((string) ($outline['image_query'] ?? '')), 0, 200),
+            'slides'      => array_slice($slides, 0, 40),
+        ];
+    }
+
+    private function normalizeBlocks(array $outline, string $prompt): array
+    {
         $blocks = [];
         foreach ((array) ($outline['blocks'] ?? []) as $b) {
             if (!is_array($b)) {
@@ -272,9 +508,76 @@ class DocumentGenerator
 
         return [
             'title'    => mb_substr((string) ($outline['title'] ?? $prompt), 0, 160),
-            'subtitle' => mb_substr((string) ($outline['subtitle'] ?? ''), 0, 200),
+            'subtitle' => mb_substr((string) ($outline['subtitle'] ?? ''), 0, 260),
             'blocks'   => array_slice($blocks, 0, 200),
         ];
+    }
+
+    private function normalizeStats(mixed $raw): array
+    {
+        $out = [];
+        foreach (array_slice((array) $raw, 0, 4) as $st) {
+            if (is_array($st)) {
+                $value = trim((string) ($st['value'] ?? $st['number'] ?? ''));
+                $label = trim((string) ($st['label'] ?? $st['text'] ?? ''));
+            } else {
+                $value = trim((string) $st);
+                $label = '';
+            }
+            if ($value === '' && $label === '') {
+                continue;
+            }
+            $out[] = ['value' => mb_substr($value, 0, 40), 'label' => mb_substr($label, 0, 140)];
+        }
+        return $out;
+    }
+
+    private function normalizeCards(mixed $raw): array
+    {
+        $out = [];
+        foreach (array_slice((array) $raw, 0, 4) as $card) {
+            if (is_array($card)) {
+                $title = trim((string) ($card['title'] ?? $card['caption'] ?? ''));
+                $text  = trim((string) ($card['text'] ?? $card['desc'] ?? $card['description'] ?? ''));
+            } else {
+                $title = '';
+                $text  = trim((string) $card);
+            }
+            if ($title === '' && $text === '') {
+                continue;
+            }
+            $out[] = [
+                'title'   => mb_substr($title, 0, 120),
+                'text'    => mb_substr($text, 0, 320),
+                'caption' => mb_substr($title !== '' ? $title : $text, 0, 120),
+            ];
+        }
+        return $out;
+    }
+
+    private function normalizeSteps(mixed $raw): array
+    {
+        $out = [];
+        foreach (array_slice((array) $raw, 0, 6) as $step) {
+            if (is_array($step)) {
+                $text = trim((string) ($step['text'] ?? $step['title'] ?? ''));
+                $desc = trim((string) ($step['desc'] ?? $step['description'] ?? ''));
+                $when = trim((string) ($step['when'] ?? $step['time'] ?? ''));
+            } else {
+                $text = trim((string) $step);
+                $desc = '';
+                $when = '';
+            }
+            if ($text === '') {
+                continue;
+            }
+            $out[] = [
+                'text' => mb_substr($text, 0, 200),
+                'desc' => mb_substr($desc, 0, 240),
+                'when' => mb_substr($when, 0, 60),
+            ];
+        }
+        return $out;
     }
 
     /**
@@ -294,26 +597,28 @@ class DocumentGenerator
         if ($kind === 'pptx') {
             $slides = [
                 ['layout' => 'cover', 'title' => mb_substr($prompt, 0, 120), 'subtitle' => 'Tạo bởi trợ lý AI',
-                 'bullets' => [], 'text' => '', 'stats' => []],
+                 'bullets' => [], 'text' => '', 'stats' => [], 'cards' => [], 'steps' => [], 'items' => [],
+                 'image_query' => '', '_section_no' => 0],
             ];
-            // Gom nội dung model trả thành slide 5 bullet
             $chunks = $lines ? array_chunk($lines, 5) : [];
             foreach (array_slice($chunks, 0, 10) as $i => $chunk) {
                 $slides[] = [
-                    'layout'  => 'content',
+                    'layout'  => $i % 3 === 0 ? 'image' : 'content',
                     'title'   => 'Nội dung ' . ($i + 1),
                     'bullets' => $chunk,
-                    'subtitle' => '', 'text' => '', 'stats' => [],
+                    'subtitle' => '', 'text' => '', 'stats' => [], 'cards' => [], 'steps' => [],
+                    'items' => [], 'image_query' => '', '_section_no' => 0,
                 ];
             }
             if (count($slides) === 1) {
                 $slides[] = [
                     'layout' => 'content', 'title' => 'Nội dung',
                     'bullets' => ['Chưa lấy được nội dung từ model.', 'Hãy thử lại hoặc kiểm tra model trong Cài đặt.'],
-                    'subtitle' => '', 'text' => '', 'stats' => [],
+                    'subtitle' => '', 'text' => '', 'stats' => [], 'cards' => [], 'steps' => [],
+                    'items' => [], 'image_query' => '', '_section_no' => 0,
                 ];
             }
-            return ['title' => $prompt, 'subtitle' => '', 'slides' => $slides];
+            return ['title' => $prompt, 'subtitle' => '', 'image_query' => '', 'slides' => $slides];
         }
 
         $blocks = [['type' => 'h1', 'text' => $prompt]];
@@ -334,31 +639,61 @@ class DocumentGenerator
     private function pptxPrompt(): string
     {
         return <<<'TXT'
-Bạn là chuyên gia thiết kế bài trình bày cho giáo viên Việt Nam.
-Hãy tạo dàn ý slide từ yêu cầu của người dùng.
+Bạn là giám đốc sáng tạo của một studio thiết kế slide cao cấp (chuẩn Canva/Gamma),
+làm việc cho một giáo viên Tin học Việt Nam.
 
-CHỈ trả về một object JSON, không kèm giải thích. Schema:
+Nhiệm vụ: từ yêu cầu của người dùng, viết KỊCH BẢN slide hoàn chỉnh.
+Kịch bản phải kể được một câu chuyện mạch lạc, mỗi slide một ý, câu ngắn, động từ mạnh.
 
+CHỈ trả về một object JSON, không kèm giải thích, không bọc markdown.
+
+Schema:
 {
   "title": "Tiêu đề bộ slide",
-  "subtitle": "Phụ đề ngắn",
-  "slides": [
-    { "layout": "cover",   "title": "...", "subtitle": "..." },
-    { "layout": "section", "title": "Tên mục", "subtitle": "Mô tả ngắn" },
-    { "layout": "content", "title": "Tiêu đề slide", "bullets": ["ý 1", "ý 2", "ý 3"] },
-    { "layout": "stats",   "title": "Số liệu", "stats": [{"value":"96%","label":"Tỉ lệ đạt"}] },
-    { "layout": "quote",   "text": "Câu trích dẫn", "subtitle": "Tác giả" },
-    { "layout": "image",   "title": "Sơ đồ", "text": "Mô tả hình cần chèn" }
-  ]
+  "subtitle": "Phụ đề ngắn (1 dòng)",
+  "image_query": "từ khoá tiếng Anh cho ảnh bìa",
+  "slides": [ ... ]
 }
 
-Quy tắc:
-- Slide đầu tiên luôn là "cover".
-- Mỗi bullet dưới 90 ký tự, tối đa 5 bullet mỗi slide nội dung.
-- Dùng "section" để chia chương, "stats" khi có số liệu, "quote" khi có phát biểu.
-- Tổng 8–14 slide cho một bài giảng; 5–8 slide nếu yêu cầu ngắn.
-- Nội dung tiếng Việt, ngắn gọn, đúng chuyên môn sư phạm.
-- Không dùng markdown trong bullet.
+Mỗi slide có dạng:
+{
+  "layout": "cover|image|content|split|stats|cards|steps|gallery|compare|timeline|agenda|section|quote|closing",
+  "title": "Tiêu đề slide",
+  "subtitle": "Phụ đề / chú thích (có thể bỏ)",
+  "bullets": ["ý 1", "ý 2"],
+  "text": "đoạn văn ngắn (chỉ dùng khi layout quote)",
+  "stats":   [{"value":"96%","label":"Tỉ lệ chính xác"}],
+  "cards":   [{"title":"Tên thẻ","text":"Mô tả 1–2 câu"}],
+  "steps":   [{"text":"Việc cần làm","desc":"Chi tiết","when":"Tuần 1"}],
+  "items":   [{"text":"Dòng mục lục"}],
+  "image_query": "từ khoá tiếng Anh cho ảnh của slide này"
+}
+
+QUY TẮC CHỌN LAYOUT (rất quan trọng để slide đẹp):
+- Slide 1 luôn "cover". Slide cuối luôn "closing".
+- Dùng "image" khi nội dung có thể minh hoạ bằng ảnh (vấn đề, bối cảnh, ví dụ thực tế).
+  Đây là layout đẹp nhất — hãy dùng cho ~1/3 số slide.
+- "content" cho slide nhiều ý cần đọc; "split" khi muốn ảnh bên trái và chữ bên phải.
+- "stats" khi có 2–4 con số biết nói. "cards" khi có đúng 3 ý song song.
+- "steps" cho quy trình tuần tự (tối đa 5 bước). "timeline" cho mốc thời gian.
+- "compare" cho đối chiếu trước/sau, ưu/nhược điểm (đúng 2 thẻ).
+- "gallery" khi 3 hình ảnh minh hoạ cùng một ý (kèm image_query1/2/3).
+- "agenda" cho slide mục lục (3–5 mục). "section" cho chuyển chương.
+- "quote" cho một câu phát biểu đáng nhớ (dùng "text", không dùng bullets).
+- Tránh 2 slide liên tiếp cùng layout "content".
+
+QUY TẮC NỘI DUNG:
+- Mỗi bullet dưới 95 ký tự, tối đa 4 bullet mỗi slide. Ưu tiên ít chữ, nhiều hình.
+- Bullet là cụm danh từ/hành động, KHÔNG viết đoạn văn dài, KHÔNG dùng markdown.
+- Có thể bọc **từ khoá** trong tiêu đề/bullet để tô màu nhấn (tối đa 1 cụm mỗi dòng).
+- Tiếng Việt có dấu, đúng chính tả, giọng sư phạm nhưng không khô khan.
+- 8–14 slide; nếu người dùng nói ngắn thì 5–8 slide.
+
+QUY TẮC ẢNH (image_query):
+- Luôn viết bằng TIẾNG ANH, 4–9 từ, mô tả cảnh cụ thể nhìn thấy được.
+- Không dùng từ trừu tượng ("success", "future"), không dùng tên riêng, không chữ trong ảnh.
+- Nêu bối cảnh + đối tượng + ánh sáng: ví dụ "warehouse worker scanning barcode, warm industrial lighting".
+- Mỗi slide một image_query riêng; slide "stats"/"steps"/"agenda" có thể bỏ trống.
 TXT;
     }
 

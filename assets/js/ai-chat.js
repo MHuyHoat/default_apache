@@ -464,13 +464,19 @@
         }
     }
 
-    /* ---------------- Tạo tài liệu ---------------- */
+    /* ============================================================
+       Tạo slide / văn bản — luồng 3 bước như Gamma & Canva
+         1. AI soạn kịch bản (chưa dựng tệp)
+         2. Người dùng xem, yêu cầu chỉnh sửa, bấm Duyệt
+         3. Dựng tệp: tìm ảnh cho từng slide rồi xuất .pptx/.docx
+       ============================================================ */
 
     var modal = document.getElementById('aic-modal');
     var genKind = 'pptx';
-    var genTheme = cfg.theme || 'aurora';
-    // Tệp dùng cho lần tạo tài liệu (lấy từ tệp đang đính kèm trong chat)
+    var genTheme = cfg.theme || 'midnight';
     var genAttachments = [];
+    var genOutline = null;      // kịch bản hiện tại
+    var genPrompt = '';         // yêu cầu gốc
 
     function openModal(kind) {
         genKind = kind;
@@ -478,6 +484,9 @@
             kind === 'pptx' ? 'Tạo bài trình bày (PowerPoint)' : 'Tạo văn bản (Word)';
         document.getElementById('aic-gen-kind').value = kind;
         document.getElementById('aic-gen-status').innerHTML = '';
+        document.getElementById('aic-gen-run').innerHTML =
+            '<i class="fa-solid fa-wand-magic-sparkles"></i> Soạn kịch bản';
+        genOutline = null;
 
         // Kế thừa tệp đang đính kèm trong chat để AI đọc nội dung khi soạn
         genAttachments = state.attachments
@@ -489,7 +498,8 @@
             box.innerHTML = genAttachments.length
                 ? '<div class="aic-file" style="max-width:100%">'
                     + '<i class="fa-solid fa-paperclip"></i><span>Dùng '
-                    + genAttachments.length + ' tệp đang đính kèm</span></div>'
+                    + genAttachments.length + ' tệp đang đính kèm: '
+                    + genAttachments.length + ' tệp</span></div>'
                 : '<div class="small muted">Chưa có tệp. Đóng hộp này, bấm 📎 để gửi tệp, '
                     + 'rồi mở lại để AI đọc nội dung tệp khi soạn.</div>';
         }
@@ -523,13 +533,18 @@
         genKind = e.target.value;
         document.getElementById('aic-modal-title').textContent =
             genKind === 'pptx' ? 'Tạo bài trình bày (PowerPoint)' : 'Tạo văn bản (Word)';
+        genOutline = null;
     });
 
     // Đính kèm tệp ngay trong modal tạo tài liệu
     var genAttachBtn = document.getElementById('aic-gen-attach');
     if (genAttachBtn) {
-        genAttachBtn.addEventListener('click', function () { el.fileInput.click(); });
+        genAttachBtn.addEventListener('click', function () {
+            el.fileInput.click();
+        });
     }
+
+    /* ---------- Bước 1: soạn kịch bản ---------- */
 
     document.getElementById('aic-gen-run').addEventListener('click', function () {
         var prompt = document.getElementById('aic-gen-prompt').value.trim();
@@ -539,40 +554,21 @@
             return;
         }
 
+        genPrompt = prompt;
         var btn = this;
         btn.disabled = true;
 
-        // ---- Khung tiến trình: hiện ngay trong modal VÀ trong chat ----
         status.innerHTML =
             '<div class="sld-progress">' +
-            '  <div class="sld-stage"><span class="dot"></span><span class="sld-stage-text">Đang bắt đầu…</span></div>' +
-            '  <div class="sld-preview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px"></div>' +
+            '  <div class="sld-stage"><span class="dot"></span>' +
+            '    <span class="sld-stage-text">AI đang soạn kịch bản ' +
+                 (genKind === 'pptx' ? 'slide' : 'văn bản') + '…</span>' +
+            '  </div>' +
+            '  <div class="sld-bar"><i></i></div>' +
             '</div>';
 
-        var stageText = status.querySelector('.sld-stage-text');
-        var previewBox = status.querySelector('.sld-preview');
-        var collected = [];
-
-        function setStage(msg) { if (stageText) { stageText.textContent = msg; } }
-
-        // Thêm slide vào khung xem trước ngay khi nhận được
-        function addSlide(slide, idx, total) {
-            collected.push(slide);
-            if (!previewBox) { return; }
-            var el = window.SlideStudio
-                ? window.SlideStudio.renderSlide(slide, idx, total, genTheme)
-                : null;
-            if (el) {
-                el.style.aspectRatio = '16/9';
-                previewBox.appendChild(el);
-                previewBox.scrollTop = previewBox.scrollHeight;
-            }
-        }
-
-        fetch('/api/ai/admin/generate-stream', {
+        api('/api/ai/admin/slide/outline', {
             method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 _csrf: csrf,
                 kind: genKind,
@@ -580,6 +576,206 @@
                 theme: genTheme,
                 conversation_id: state.convId,
                 attachment_ids: genAttachments
+            })
+        }).then(function (r) {
+            btn.disabled = false;
+            if (!r || !r.success) {
+                status.innerHTML = '<div class="flash flash-error" style="margin:0">'
+                    + escHtml((r && r.error) || 'Không soạn được kịch bản.') + '</div>';
+                return;
+            }
+            genOutline = r.outline;
+            btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Soạn lại kịch bản';
+            status.innerHTML = '';
+            modal.classList.remove('is-open');
+            showScriptReview(r.outline, prompt);
+        }).catch(function (e) {
+            btn.disabled = false;
+            status.innerHTML = '<div class="flash flash-error" style="margin:0">'
+                + escHtml(e.message) + '</div>';
+        });
+    });
+
+    /* ---------- Bước 2: duyệt & sửa kịch bản trong chat ---------- */
+
+    function showScriptReview(outline, prompt) {
+        if (el.hero) { el.hero.remove(); }
+        addMsg('user', md(prompt));
+
+        var wrap = document.createElement('div');
+        wrap.className = 'aic-msg bot';
+        wrap.innerHTML =
+            '<div class="aic-avatar">AI</div>' +
+            '<div class="aic-body">' +
+            '<div class="aic-who">Trợ lý AI</div>' +
+            '<div class="aic-text">' +
+              '<p style="margin:0 0 4px"><b>Kịch bản đề xuất:</b> ' +
+                escHtml(outline.title || 'Bài trình bày') + ' — ' +
+                ((outline.slides || []).length) + ' slide.</p>' +
+              '<p class="small muted" style="margin:0">Xem từng slide bên dưới. ' +
+                'Bạn có thể yêu cầu chỉnh sửa bằng ô bên dưới, ' +
+                'hoặc bấm <b>Tạo slide</b> để xuất tệp.</p>' +
+            '</div></div>';
+
+        var body = wrap.querySelector('.aic-body');
+        el.thread.appendChild(wrap);
+
+        var studio = window.SlideStudio.createStudio(outline, genTheme, {
+            brand: cfg.brand || 'Mai Huy Hoạt',
+            onEditSlide: function (index) {
+                var slide = studio.getDraft().slides[index];
+                var instruction = window.prompt(
+                    'Mô tả thay đổi cho slide ' + (index + 1) + ':',
+                    'Viết lại slide này ngắn hơn, 3 ý chính, thêm ví dụ thực tế.'
+                );
+                if (instruction && instruction.trim() !== '') {
+                    reviseScript(studio, instruction, index);
+                }
+                void slide;
+            }
+        });
+        body.appendChild(studio);
+
+        // ---- Thanh hành động: ô yêu cầu chỉnh sửa + Duyệt ----
+        var panel = document.createElement('div');
+        panel.className = 'sld-actions';
+        panel.innerHTML =
+            '<div class="sld-ask">' +
+            '  <input type="text" class="sld-ask-in" placeholder="' +
+                (genKind === 'pptx'
+                    ? 'VD: thêm slide về chi phí, bớt chữ ở slide 3, đổi ảnh sang chủ đề lớp học…'
+                    : 'VD: thêm mục bài tập về nhà, viết dài hơn phần mở đầu…') + '">' +
+            '  <button type="button" class="sld-ask-btn"><i class="fa-solid fa-paper-plane"></i></button>' +
+            '</div>' +
+            '<div class="sld-actions-row">' +
+            '  <button type="button" class="btn btn-ghost btn-sm" data-act="theme">' +
+            '    <i class="fa-solid fa-palette"></i> Đổi bộ màu</button>' +
+            '  <button type="button" class="btn btn-ghost btn-sm" data-act="images">' +
+            '    <i class="fa-solid fa-image"></i> Ảnh: Bật</button>' +
+            '  <span style="flex:1"></span>' +
+            '  <button type="button" class="btn btn-primary btn-sm" data-act="render">' +
+            '    <i class="fa-solid fa-wand-magic-sparkles"></i> Tạo slide</button>' +
+            '</div>' +
+            '<div class="sld-msg"></div>';
+        body.appendChild(panel);
+
+        var askIn = panel.querySelector('.sld-ask-in');
+        var msgBox = panel.querySelector('.sld-msg');
+        var useImages = true;
+
+        function setMsg(html, kind) {
+            msgBox.innerHTML = html ? '<div class="sld-note ' + (kind || '') + '">' + html + '</div>' : '';
+        }
+
+        panel.querySelector('.sld-ask-btn').addEventListener('click', sendAsk);
+        askIn.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); sendAsk(); }
+        });
+
+        function sendAsk() {
+            var text = askIn.value.trim();
+            if (text === '') { return; }
+            askIn.value = '';
+            reviseScript(studio, text, -1);
+        }
+
+        panel.querySelector('[data-act="images"]').addEventListener('click', function () {
+            useImages = !useImages;
+            this.innerHTML = '<i class="fa-solid fa-image"></i> Ảnh: ' + (useImages ? 'Bật' : 'Tắt');
+            this.classList.toggle('is-off', !useImages);
+        });
+
+        panel.querySelector('[data-act="theme"]').addEventListener('click', function () {
+            var keys = Object.keys(window.SlideStudio.THEMES);
+            var idx = keys.indexOf(genTheme);
+            genTheme = keys[(idx + 1) % keys.length];
+            studio.setTheme(genTheme);
+            setMsg('Đã đổi bộ màu sang <b>' + escHtml(genTheme) + '</b>.', 'ok');
+        });
+
+        panel.querySelector('[data-act="render"]').addEventListener('click', function () {
+            var btn = this;
+            btn.disabled = true;
+            renderDeck(studio.getDraft(), useImages, panel, studio, btn);
+        });
+
+        scrollBottom();
+        wrap.dataset.script = '1';
+    }
+
+    /** Gửi yêu cầu chỉnh sửa kịch bản tới AI (slideIndex = -1 là toàn bộ). */
+    function reviseScript(studio, instruction, slideIndex) {
+        var panel = studio.parentElement.querySelector('.sld-actions');
+        var msgBox = panel ? panel.querySelector('.sld-msg') : null;
+        var askBtn = panel ? panel.querySelector('.sld-ask-btn') : null;
+
+        var text = slideIndex >= 0
+            ? 'Chỉ sửa slide ' + (slideIndex + 1) + ': ' + instruction
+            : instruction;
+
+        if (msgBox) {
+            msgBox.innerHTML = '<div class="sld-note"><span class="dot"></span> AI đang chỉnh kịch bản…</div>';
+        }
+        if (askBtn) { askBtn.disabled = true; }
+
+        api('/api/ai/admin/slide/revise', {
+            method: 'POST',
+            body: JSON.stringify({
+                _csrf: csrf,
+                kind: genKind,
+                outline: studio.getDraft(),
+                instruction: text,
+                attachment_ids: genAttachments
+            })
+        }).then(function (r) {
+            if (askBtn) { askBtn.disabled = false; }
+            if (!r || !r.success) {
+                if (msgBox) {
+                    msgBox.innerHTML = '<div class="sld-note err">'
+                        + escHtml((r && r.error) || 'Không chỉnh được kịch bản.') + '</div>';
+                }
+                return;
+            }
+            studio.setDraft(r.outline);
+            if (msgBox) {
+                msgBox.innerHTML = '<div class="sld-note ok"><i class="fa-solid fa-check"></i> '
+                    + (r.changed ? 'Đã cập nhật kịch bản.' : 'AI không thấy cần đổi gì.')
+                    + ' Bấm <b>Tạo slide</b> khi đã hài lòng.</div>';
+            }
+            void msgBox;
+        }).catch(function (e) {
+            if (askBtn) { askBtn.disabled = false; }
+            if (msgBox) {
+                msgBox.innerHTML = '<div class="sld-note err">' + escHtml(e.message) + '</div>';
+            }
+        });
+    }
+
+    /* ---------- Bước 3: dựng tệp (tìm ảnh + xuất) ---------- */
+
+    function renderDeck(outline, useImages, panel, studio, btn) {
+        var msgBox = panel.querySelector('.sld-msg');
+        var total = (outline.slides || []).length;
+
+        msgBox.innerHTML =
+            '<div class="sld-note"><div class="sld-stage">' +
+            '  <span class="dot"></span><span class="sld-stage-text">Đang chuẩn bị dựng tệp…</span>' +
+            '</div><div class="sld-bar"><i style="width:4%"></i></div></div>';
+
+        var stageText = msgBox.querySelector('.sld-stage-text');
+        var barFill = msgBox.querySelector('.sld-bar > i');
+
+        fetch('/api/ai/admin/slide/render', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                _csrf: csrf,
+                kind: genKind,
+                outline: outline,
+                theme: genTheme,
+                conversation_id: state.convId,
+                images: useImages
             })
         }).then(function (res) {
             if (!res.ok || !res.body) {
@@ -605,16 +801,16 @@
                             try { d = JSON.parse(line.slice(6)); } catch (e) { return; }
 
                             if (d.type === 'stage') {
-                                setStage(d.message);
-                            } else if (d.type === 'slide') {
-                                setStage('Đang dựng slide ' + (d.index + 1) + '/' + d.total + '…');
-                                addSlide(d.slide, d.index, d.total);
+                                stageText.textContent = d.message;
+                            } else if (d.type === 'image') {
+                                stageText.textContent = d.message;
+                                if (barFill) { barFill.style.width = Math.max(6, d.percent) + '%'; }
                             } else if (d.type === 'done') {
-                                btn.disabled = false;
-                                finishGenerate(d, prompt, collected);
+                                if (barFill) { barFill.style.width = '100%'; }
+                                finishRender(d, studio, panel, btn);
                             } else if (d.type === 'error') {
                                 btn.disabled = false;
-                                status.innerHTML = '<div class="flash flash-error" style="margin:0">'
+                                msgBox.innerHTML = '<div class="sld-note err">'
                                     + escHtml(d.message) + '</div>';
                             }
                         });
@@ -625,90 +821,58 @@
             return pump();
         }).catch(function (e) {
             btn.disabled = false;
-            status.innerHTML = '<div class="flash flash-error" style="margin:0">' + escHtml(e.message) + '</div>';
+            msgBox.innerHTML = '<div class="sld-note err">' + escHtml(e.message) + '</div>';
         });
-    });
+    }
 
-    /** Hoàn tất: đóng modal, đưa slide vào khung chat kèm nút tải. */
-    function finishGenerate(d, prompt, slides) {
+    /** Dựng xong: thay kịch bản bằng slide thật (có ảnh) + nút tải. */
+    function finishRender(d, studio, panel, btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Đã tạo';
+
         var kb = Math.round(d.size / 1024);
+        var msgBox = panel.querySelector('.sld-msg');
+        msgBox.innerHTML =
+            '<div class="sld-note ok">' +
+            '<i class="fa-solid fa-circle-check"></i> Đã tạo <b>' + escHtml(d.title) + '</b> — '
+            + ((d.outline && d.outline.slides) ? d.outline.slides.length : 0) + ' slide, ' + kb + ' KB.' +
+            '</div>';
 
-        // Đóng modal
-        modal.classList.remove('is-open');
+        var actions = panel.querySelector('.sld-actions-row');
+        actions.innerHTML =
+            '<a class="btn btn-primary btn-sm" href="' + d.download + '">' +
+            '<i class="fa-solid fa-download"></i> Tải ' +
+            (d.kind === 'pptx' ? 'slide' : 'văn bản') + '</a>' +
+            '<a class="btn btn-ghost btn-sm" href="' + d.preview + '" target="_blank">' +
+            '<i class="fa-solid fa-up-right-from-square"></i> Xem toàn màn hình</a>' +
+            '<span style="flex:1"></span>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-act="again">' +
+            '<i class="fa-solid fa-rotate"></i> Sửa tiếp</button>';
 
-        if (el.hero) { el.hero.remove(); }
-
-        // Tin nhắn của mình
-        addMsg('user', md(prompt));
-
-        var wrap = document.createElement('div');
-        wrap.className = 'aic-msg bot';
-        wrap.innerHTML =
-            '<div class="aic-avatar">AI</div>' +
-            '<div class="aic-body">' +
-            '<div class="aic-who">Trợ lý AI</div>' +
-            '<div class="aic-text">' +
-              '<p style="margin:0 0 6px">Đã tạo <b>' + escHtml(d.title) + '</b> — ' +
-              slides.length + ' slide, ' + kb + ' KB.</p>' +
-              '<div class="flex gap-8 wrap" style="margin-bottom:2px">' +
-                '<a class="btn btn-primary btn-sm" href="' + d.download + '">' +
-                  '<i class="fa-solid fa-download"></i> Tải slide</a>' +
-                '<a class="btn btn-ghost btn-sm" href="' + d.preview + '" target="_blank">' +
-                  '<i class="fa-solid fa-up-right-from-square"></i> Mở rộng</a>' +
-              '</div>' +
-            '</div></div>';
-
-        // Studio: xem + sửa ngay trong chat
-        if (window.SlideStudio && d.outline && d.outline.slides) {
-            var studio = window.SlideStudio.createEditor(d.outline, d.theme || genTheme, null);
-            var body = wrap.querySelector('.aic-body');
-
-            body.appendChild(studio);
-
-            // Nút xuất lại sau khi sửa
-            var resave = studio.querySelector('.sld-resave');
-            if (resave) {
-                resave.addEventListener('click', function () {
-                    resave.disabled = true;
-                    resave.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xuất…';
-                    api('/api/ai/admin/generate-save', {
-                        method: 'POST',
-                        body: JSON.stringify({
-                            _csrf: csrf,
-                            kind: d.kind,
-                            theme: d.theme || genTheme,
-                            outline: studio.getDraft(),
-                            conversation_id: state.convId,
-                            title: d.title
-                        })
-                    }).then(function (r) {
-                        resave.disabled = false;
-                        if (!r.success) {
-                            resave.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Lỗi';
-                            return;
-                        }
-                        var kb2 = Math.round(r.size / 1024);
-                        resave.innerHTML = '<i class="fa-solid fa-check"></i> Đã xuất lại';
-                        var links = body.querySelector('.flex.gap-8');
-                        if (links) {
-                            links.innerHTML =
-                                '<a class="btn btn-primary btn-sm" href="' + r.download + '">' +
-                                '<i class="fa-solid fa-download"></i> Tải bản mới (' + kb2 + ' KB)</a>' +
-                                '<a class="btn btn-ghost btn-sm" href="' + r.preview + '" target="_blank">' +
-                                '<i class="fa-solid fa-up-right-from-square"></i> Mở rộng</a>';
-                        }
-                        studio.markSaved();
-                    }).catch(function () {
-                        resave.disabled = false;
-                        resave.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Lỗi';
-                    });
-                });
-            }
+        var again = actions.querySelector('[data-act="again"]');
+        if (again) {
+            again.addEventListener('click', function () {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Tạo slide';
+                actions.innerHTML =
+                    '<button type="button" class="btn btn-ghost btn-sm" data-act="theme">' +
+                    '<i class="fa-solid fa-palette"></i> Đổi bộ màu</button>' +
+                    '<button type="button" class="btn btn-ghost btn-sm" data-act="images">' +
+                    '<i class="fa-solid fa-image"></i> Ảnh: Bật</button>' +
+                    '<span style="flex:1"></span>' +
+                    '<button type="button" class="btn btn-primary btn-sm" data-act="render">' +
+                    '<i class="fa-solid fa-wand-magic-sparkles"></i> Tạo slide</button>';
+                msgBox.innerHTML = '';
+            });
         }
 
-        el.thread.appendChild(wrap);
+        // Cập nhật lại khung xem với slide thật kèm ảnh
+        if (d.outline && d.outline.slides) {
+            studio.setDraft(d.outline);
+        }
         scrollBottom();
     }
+
 
     /* ---------------- Toolbar nhanh dưới ô nhập ---------------- */
 

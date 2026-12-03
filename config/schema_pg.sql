@@ -502,7 +502,12 @@ INSERT INTO settings (key, value) VALUES
     ('deepseek_base_url',   'https://api.deepseek.com'),
     ('deepseek_model',      'deepseek-chat'),
     ('deepseek_api_key',    ''),
-    ('ai_slide_theme',      'aurora')
+    ('ai_slide_theme',      'midnight'),
+    ('ai_slide_image_ai',   '1'),
+    ('ai_slide_image_key',  ''),
+    ('ai_slide_image_model',''),
+    ('ai_slide_image_style',''),
+    ('ai_slide_image_timeout', '35')
 ON CONFLICT (key) DO NOTHING;
 
 GRANT ALL ON TABLE ai_attachments, ai_generated TO hub_app;

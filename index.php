@@ -117,6 +117,10 @@ $routes = [
     ['POST', '/api/ai/admin/generate',          'AiChatController',      'adminGenerate'],
     ['POST', '/api/ai/admin/generate-stream',   'AiChatController',      'adminGenerateStream'],
     ['POST', '/api/ai/admin/generate-save',     'AiChatController',      'adminGenerateSave'],
+    ['POST', '/api/ai/admin/slide/outline',     'AiChatController',      'adminSlideOutline'],
+    ['POST', '/api/ai/admin/slide/revise',      'AiChatController',      'adminSlideRevise'],
+    ['POST', '/api/ai/admin/slide/render',      'AiChatController',      'adminSlideRender'],
+    ['GET',  '/admin/ai/image/{file}',           'AiChatController',      'adminImage'],
     ['POST', '/api/ai/admin/settings',          'AiChatController',      'adminSaveAiSettings'],
 
     // ---- Công việc & nhắc việc ----
@@ -140,6 +144,7 @@ $routes = [
     // Cài đặt hệ thống: tên miền + tích hợp ngoài
     ['GET',  '/admin/settings',                 'SettingsController',    'index'],
     ['POST', '/admin/settings/domain',          'SettingsController',    'saveDomain'],
+    ['POST', '/admin/settings/slide/save',      'SettingsController',    'saveSlide'],
     ['POST', '/admin/settings/integrations/save',   'SettingsController', 'saveIntegration'],
     ['POST', '/admin/settings/integrations/delete', 'SettingsController', 'deleteIntegration'],
     ['POST', '/admin/settings/integrations/seed',   'SettingsController', 'seedIntegrations'],

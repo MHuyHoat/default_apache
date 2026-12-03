@@ -52,7 +52,11 @@ $extLinks = array_values(array_filter(
             <span class="mark">MH</span>
             <span>Mai Huy Hoạt</span>
         </a>
-        <nav class="hub-nav">
+        <button class="hub-burger" type="button" id="hub-burger" aria-label="Mở menu"
+                aria-expanded="false" aria-controls="hub-nav">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+        <nav class="hub-nav" id="hub-nav">
             <?php foreach ($menu as $key => [$href, $label]): ?>
                 <a href="<?= $href ?>" class="<?= $nav === $key ? 'active' : '' ?>"><?= $label ?></a>
             <?php endforeach; ?>
@@ -74,6 +78,7 @@ $extLinks = array_values(array_filter(
                 </a>
             <?php endif; ?>
         </nav>
+        <div class="hub-nav-scrim" id="hub-nav-scrim" hidden></div>
     </div>
 </header>
 
@@ -107,5 +112,46 @@ $extLinks = array_values(array_filter(
         </div>
     </div>
 </footer>
+
+<script>
+/* Menu di động: mở drawer, đóng bằng nút, scrim, Esc hoặc khi chọn link. */
+(function () {
+    var burger = document.getElementById('hub-burger');
+    var nav = document.getElementById('hub-nav');
+    var scrim = document.getElementById('hub-nav-scrim');
+    if (!burger || !nav) { return; }
+
+    function setOpen(open) {
+        nav.classList.toggle('is-open', open);
+        burger.classList.toggle('is-active', open);
+        burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        burger.setAttribute('aria-label', open ? 'Đóng menu' : 'Mở menu');
+        burger.innerHTML = open
+            ? '<i class="fa-solid fa-xmark"></i>'
+            : '<i class="fa-solid fa-bars"></i>';
+        if (scrim) { scrim.hidden = !open; }
+        document.body.classList.toggle('nav-open', open);
+    }
+
+    burger.addEventListener('click', function () {
+        setOpen(!nav.classList.contains('is-open'));
+    });
+    if (scrim) { scrim.addEventListener('click', function () { setOpen(false); }); }
+
+    nav.querySelectorAll('a').forEach(function (a) {
+        a.addEventListener('click', function () { setOpen(false); });
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { setOpen(false); }
+    });
+
+    // Xoay ngang / màn hình lớn thì trả về trạng thái bình thường
+    var mq = window.matchMedia('(min-width: 861px)');
+    (mq.addEventListener ? mq.addEventListener.bind(mq, 'change') : mq.addListener.bind(mq))(
+        function () { if (mq.matches) { setOpen(false); } }
+    );
+})();
+</script>
 </body>
 </html>

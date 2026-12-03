@@ -5,6 +5,7 @@ require_once __DIR__ . '/../service/Ai/AiManager.php';
 require_once __DIR__ . '/../service/Ai/DocumentExtractor.php';
 require_once __DIR__ . '/../service/Ai/DocumentGenerator.php';
 require_once __DIR__ . '/../service/Ai/Theme.php';
+require_once __DIR__ . '/../service/Ai/SlideImageService.php';
 require_once __DIR__ . '/../service/RagService.php';
 require_once __DIR__ . '/../service/OllamaClient.php';
 
@@ -33,6 +34,7 @@ class AiChatController extends Controller
      */
     private const UPLOAD_DIR   = '/var/www/root/storage/ai/uploads';
     private const GENERATED_DIR = '/var/www/root/storage/ai/generated';
+    private const IMAGE_DIR    = '/var/www/root/storage/ai/images';
 
     public function __construct()
     {
@@ -175,6 +177,9 @@ class AiChatController extends Controller
             'providers'  => $providers,
             'scope'      => $scope,
             'themes'     => Theme::all(),
+            'defaultTheme' => (string) (Database::setting('ai_slide_theme', 'midnight') ?: 'midnight'),
+            'imagesEnabled' => Database::setting('ai_slide_image_ai', '1') === '1',
+            'brand'      => (string) (Database::setting('site_owner', '') ?: 'Mai Huy Hoạt'),
             'ragEnabled' => $this->ai->ragEnabled(),
             'graphEnabled' => $this->ai->graphEnabled(),
             'conversations' => Database::all(
@@ -520,6 +525,223 @@ class AiChatController extends Controller
         exit;
     }
 
+    /* ---------------- Duyệt kịch bản slide (3 bước) ---------------- */
+
+    /**
+     * POST /api/ai/admin/slide/outline — bước 1: chỉ soạn kịch bản, KHÔNG tạo tệp.
+     *
+     * Body: {kind, prompt, theme, conversation_id, attachment_ids[], slides?, audience?}
+     * Trả:  {success, outline:{title,subtitle,slides[]}, theme, layouts}
+     */
+    public function adminSlideOutline(): void
+    {
+        if (!Security::isTeacher()) {
+            $this->json(['success' => false, 'error' => 'Chưa đăng nhập.'], 403);
+        }
+        $data = $this->input();
+        $token = (string) ($data['_csrf'] ?? '');
+        if (!hash_equals(Security::csrfToken(), $token)) {
+            $this->json(['success' => false, 'error' => 'Phiên làm việc hết hạn.'], 419);
+        }
+
+        $kind   = (string) ($data['kind'] ?? 'pptx') === 'docx' ? 'docx' : 'pptx';
+        $prompt = trim((string) ($data['prompt'] ?? ''));
+        if ($prompt === '') {
+            $this->json(['success' => false, 'error' => 'Chưa có nội dung yêu cầu.'], 422);
+        }
+
+        $extra = $this->attachmentContext($data);
+        $opts  = [
+            'slides'   => (int) ($data['slides'] ?? 0),
+            'audience' => trim((string) ($data['audience'] ?? '')),
+        ];
+
+        try {
+            $outline = (new DocumentGenerator($this->ai))->outline($kind, $prompt, $extra, $opts);
+        } catch (Throwable $th) {
+            $this->json(['success' => false, 'error' => $th->getMessage()], 500);
+        }
+
+        $this->json([
+            'success' => true,
+            'kind'    => $kind,
+            'outline' => $outline,
+            'layouts' => DocumentGenerator::LAYOUTS,
+        ]);
+    }
+
+    /**
+     * POST /api/ai/admin/slide/revise — bước 2: sửa kịch bản theo yêu cầu.
+     *
+     * Body: {kind, outline, instruction, attachment_ids[]}
+     * Trả:  {success, outline, changed:bool}
+     */
+    public function adminSlideRevise(): void
+    {
+        if (!Security::isTeacher()) {
+            $this->json(['success' => false, 'error' => 'Chưa đăng nhập.'], 403);
+        }
+        $data = $this->input();
+        $token = (string) ($data['_csrf'] ?? '');
+        if (!hash_equals(Security::csrfToken(), $token)) {
+            $this->json(['success' => false, 'error' => 'Phiên làm việc hết hạn.'], 419);
+        }
+
+        $kind        = (string) ($data['kind'] ?? 'pptx') === 'docx' ? 'docx' : 'pptx';
+        $outline     = (array) ($data['outline'] ?? []);
+        $instruction = trim((string) ($data['instruction'] ?? ''));
+
+        if (!$outline) {
+            $this->json(['success' => false, 'error' => 'Chưa có kịch bản để sửa.'], 422);
+        }
+        if ($instruction === '') {
+            $this->json(['success' => false, 'error' => 'Chưa nhập yêu cầu chỉnh sửa.'], 422);
+        }
+
+        $before = json_encode($outline, JSON_UNESCAPED_UNICODE);
+        try {
+            $next = (new DocumentGenerator($this->ai))
+                ->revise($kind, $outline, $instruction, $this->attachmentContext($data));
+        } catch (Throwable $th) {
+            $this->json(['success' => false, 'error' => $th->getMessage()], 500);
+        }
+
+        $this->json([
+            'success' => true,
+            'outline' => $next,
+            'changed' => json_encode($next, JSON_UNESCAPED_UNICODE) !== $before,
+        ]);
+    }
+
+    /**
+     * POST /api/ai/admin/slide/render — bước 3: tìm ảnh cho từng slide rồi dựng tệp.
+     *
+     * Body: {kind, outline, theme, conversation_id, images:bool}
+     * SSE:  image (i/total) → stage → done
+     */
+    public function adminSlideRender(): void
+    {
+        if (!Security::isTeacher()) {
+            $this->sse(['type' => 'error', 'message' => 'Chưa đăng nhập.']);
+            return;
+        }
+        $data  = $this->input();
+        $token = (string) ($data['_csrf'] ?? '');
+        if (!hash_equals(Security::csrfToken(), $token)) {
+            $this->sse(['type' => 'error', 'message' => 'Phiên làm việc hết hạn.']);
+            return;
+        }
+
+        $kind    = (string) ($data['kind'] ?? 'pptx') === 'docx' ? 'docx' : 'pptx';
+        $outline = (array) ($data['outline'] ?? []);
+        $theme   = (string) ($data['theme'] ?? 'midnight');
+        $convId  = (int) ($data['conversation_id'] ?? 0);
+        $images  = !isset($data['images']) || $data['images'] !== false;
+
+        if (!$outline) {
+            $this->sse(['type' => 'error', 'message' => 'Chưa có kịch bản để dựng tệp.']);
+            return;
+        }
+
+        $title = (string) ($outline['title'] ?? 'Tài liệu');
+
+        $this->sse([
+            'type'    => 'stage',
+            'stage'   => 'images',
+            'message' => $images ? 'Đang tìm ảnh phù hợp cho từng slide…' : 'Đang chuẩn bị dựng tệp…',
+        ], false);
+
+        $emit = function (int $done, int $total) use ($images): void {
+            if (!$images) {
+                return;
+            }
+            $slideNo = max(0, $done - 1);
+            $this->sse([
+                'type'    => 'image',
+                'index'   => $slideNo,
+                'total'   => $total,
+                'percent' => $total > 0 ? (int) round($done / $total * 100) : 0,
+                'message' => "Đang tạo ảnh cho slide " . min($done, $total) . "/{$total}…",
+            ], false);
+        };
+
+        try {
+            $generator = new DocumentGenerator($this->ai);
+            $result = $generator->buildFromOutline($kind, $outline, $theme, $convId, $title, [
+                'images'      => $images,
+                'on_progress' => $emit,
+            ]);
+        } catch (Throwable $th) {
+            $this->sse(['type' => 'error', 'message' => $th->getMessage()]);
+            return;
+        }
+
+        $built = (array) ($result['outline'] ?? $outline);
+        if ($kind === 'pptx') {
+            $built['slides'] = array_map(static function (array $s): array {
+                if (!empty($s['image_file'])) {
+                    $s['image_url'] = SlideImageService::url((string) $s['image_file']);
+                }
+                foreach ([1, 2, 3] as $k) {
+                    if (!empty($s['image_file' . $k])) {
+                        $s['image_url' . $k] = SlideImageService::url((string) $s['image_file' . $k]);
+                    }
+                }
+                return $s;
+            }, (array) ($built['slides'] ?? []));
+        }
+
+        $this->sse([
+            'type'     => 'done',
+            'id'       => $result['id'],
+            'kind'     => $result['kind'],
+            'title'    => $result['title'],
+            'theme'    => $result['theme'],
+            'size'     => $result['size'],
+            'download' => '/admin/ai/file/' . $result['id'],
+            'preview'  => '/admin/ai/preview/' . $result['id'],
+            'outline'  => $built,
+        ]);
+    }
+
+    /** GET /admin/ai/image/{file} — phục vụ ảnh do AI tìm/sinh cho slide. */
+    public function adminImage(array $params = []): void
+    {
+        if (!Security::isTeacher()) {
+            http_response_code(403);
+            exit('Chưa đăng nhập');
+        }
+        $file = (string) ($params['file'] ?? '');
+        $path = SlideImageService::path($file);
+        if ($path === null) {
+            http_response_code(404);
+            exit('Không tìm thấy ảnh');
+        }
+        header('Content-Type: image/jpeg');
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: private, max-age=604800');
+        readfile($path);
+        exit;
+    }
+
+    /** Gom nội dung các tệp đính kèm thành ngữ cảnh văn bản cho LLM. */
+    private function attachmentContext(array $data, int $maxChars = 60000): string
+    {
+        $extra = '';
+        foreach (array_map('intval', (array) ($data['attachment_ids'] ?? [])) as $aid) {
+            $row = Database::one('SELECT * FROM ai_attachments WHERE id = ?', [$aid]);
+            if (!$row || (string) $row['extracted_text'] === '') {
+                continue;
+            }
+            $extra .= "\n\n=== " . $row['file_name'] . " ===\n" . $row['extracted_text'];
+            if (mb_strlen($extra) > $maxChars) {
+                $extra = mb_substr($extra, 0, $maxChars) . '\n…(lược bớt)';
+                break;
+            }
+        }
+        return $extra;
+    }
+
     /* ---------------- Tạo Word / PowerPoint ---------------- */
 
     /** POST /api/ai/admin/generate — {kind:'docx'|'pptx', prompt, theme, conversation_id} */
@@ -803,13 +1025,15 @@ class AiChatController extends Controller
             'deepseek_base_url', 'deepseek_model', 'deepseek_api_key',
             'ai_public_enabled', 'ai_public_rate',
             'ai_rag_enabled', 'ai_graphrag_enabled', 'ai_slide_theme',
+            'ai_slide_image_ai', 'ai_slide_image_key', 'ai_slide_image_model',
+            'ai_slide_image_style', 'ai_slide_image_timeout',
         ] as $key) {
             if (isset($_POST[$key])) {
                 $pairs[$key] = trim((string) $_POST[$key]);
             }
         }
         // Checkbox không gửi khi bỏ chọn
-        foreach (['ai_public_enabled', 'ai_rag_enabled', 'ai_graphrag_enabled'] as $key) {
+        foreach (['ai_public_enabled', 'ai_rag_enabled', 'ai_graphrag_enabled', 'ai_slide_image_ai'] as $key) {
             if (!isset($_POST[$key])) {
                 $pairs[$key] = '0';
             }

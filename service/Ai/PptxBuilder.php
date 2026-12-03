@@ -2,18 +2,30 @@
 
 require_once __DIR__ . '/../../helpers/Security.php';
 require_once __DIR__ . '/Theme.php';
+require_once __DIR__ . '/SlideImageService.php';
 
 /**
- * Sinh tệp .pptx từ outline slide (không cần thư viện ngoài).
+ * Sinh tệp .pptx từ outline slide — không cần thư viện ngoài.
  *
- * Thiết kế theo phong cách Gamma/Canva: nền gradient tối, dải nhấn màu, số thứ
- * tự slide, footer thương hiệu. Mỗi slide khai báo layout:
- *   cover   — trang bìa: tiêu đề lớn + phụ đề
- *   section — chuyển mục: số La Mã lớn + tiêu đề
- *   content — nội dung: tiêu đề + bullets (tự co chữ theo số dòng)
- *   quote   — câu trích dẫn lớn giữa slide
- *   stats   — 3 số liệu nổi bật (dùng cho tổng kết)
- *   image   — tiêu đề + khung mô tả hình
+ * Phong cách "tạp chí ảnh": mỗi slide có ảnh nền hoặc ảnh lớn, chữ trắng đặt
+ * trên lớp phủ gradient tối, tiêu đề đậm có từ khoá tô màu nhấn. Đây là kiểu
+ * trình bày của Canva/Gamma, khác hẳn các bản chỉ có chữ.
+ *
+ * Layout hỗ trợ (trường "layout" của mỗi slide):
+ *   cover    — bìa full ảnh + tiêu đề lớn
+ *   image    — full ảnh + chữ đè (dùng cho slide nội dung giàu hình)
+ *   content  — tiêu đề + bullets, ảnh bên phải nếu có
+ *   split    — ảnh trái, panel chữ phải
+ *   stats    — 2–4 thẻ số liệu
+ *   cards    — 3 thẻ nội dung
+ *   steps    — danh sách đánh số cỡ lớn
+ *   gallery  — 3 ảnh + chú thích
+ *   compare  — hai cột đối chiếu
+ *   timeline — mốc thời gian ngang
+ *   agenda   — mục lục đánh số
+ *   section  — chuyển chương (số La Mã lớn)
+ *   quote    — trích dẫn
+ *   closing  — lời cảm ơn / kêu gọi
  *
  * Toạ độ trong PPTX dùng EMU: 1 inch = 914400. Slide 16:9 = 12192000 x 6858000.
  */
@@ -21,22 +33,30 @@ class PptxBuilder
 {
     private const W = 12192000;
     private const H = 6858000;
-    private const EMU_IN = 914400;
 
     private array $theme;
     private string $brand;
     private string $author;
+    private string $themeName;
 
-    public function __construct(string $themeName = 'aurora', string $brand = 'Mai Huy Hoạt', string $author = '')
+    /** Ảnh cần nhúng: [slideNumber => [relId => đường dẫn tuyệt đối]] */
+    private array $slideImages = [];
+    private int $mediaSeq = 0;
+    private int $nextId = 2;
+
+    public function __construct(string $themeName = 'midnight', string $brand = 'Mai Huy Hoạt', string $author = '')
     {
+        $this->themeName = $themeName;
         $this->theme  = Theme::get($themeName);
         $this->brand  = $brand;
         $this->author = $author !== '' ? $author : $brand;
     }
 
     /**
-     * @param array $slides [['layout'=>'cover|section|content|quote|stats|image','title'=>string,
-     *                        'subtitle'=>string,'bullets'=>string[],'text'=>string,'stats'=>array], ...]
+     * @param array $slides [['layout'=>string, 'title'=>string, 'subtitle'=>string,
+     *                        'bullets'=>string[], 'text'=>string, 'stats'=>array,
+     *                        'cards'=>array, 'steps'=>array, 'items'=>array,
+     *                        'image_file'=>string, 'image_file2'=>string, 'image_file3'=>string], ...]
      */
     public function build(array $slides): string
     {
@@ -44,18 +64,30 @@ class PptxBuilder
             $slides = [['layout' => 'cover', 'title' => 'Bài trình bày', 'subtitle' => '']];
         }
 
+        $this->slideImages = [];
+        $this->mediaSeq = 0;
+        $this->nextId = 2;
+
         $files  = [];
-        $rels   = [];
         $ct     = [];
         $total  = count($slides);
 
         foreach ($slides as $i => $slide) {
             $n = $i + 1;
+            $this->slideImages[$n] = [];
+            $this->currentSlideNo = $n;
             $files["ppt/slides/slide{$n}.xml"] = $this->slideXml($slide, $n);
-            $rels["ppt/slides/_rels/slide{$n}.xml.rels"] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
-                . '</Relationships>';
+
+            $rels = '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>';
+            $rid = 2;
+            foreach ($this->slideImages[$n] as $mediaName => $relId) {
+                $rels .= '<Relationship Id="' . $relId . '" '
+                    . 'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+                    . 'Target="../media/' . $mediaName . '"/>';
+                $rid++;
+            }
+            $files["ppt/slides/_rels/slide{$n}.xml.rels"] = $this->relsXml($rels);
+
             $ct[] = '<Override PartName="/ppt/slides/slide' . $n . '.xml" '
                 . 'ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>';
         }
@@ -80,25 +112,22 @@ class PptxBuilder
             . '<p:notesSz cx="6858000" cy="9144000"/>'
             . '</p:presentation>';
 
-        $files['ppt/_rels/presentation.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>'
+        $files['ppt/_rels/presentation.xml.rels'] = $this->relsXml(
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>'
             . $presRels
             . '<Relationship Id="rId' . ($total + 5) . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>'
-            . '</Relationships>';
+        );
 
         $files['ppt/slideMasters/slideMaster1.xml'] = $this->slideMasterXml();
-        $files['ppt/slideMasters/_rels/slideMaster1.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
+        $files['ppt/slideMasters/_rels/slideMaster1.xml.rels'] = $this->relsXml(
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
             . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>'
-            . '</Relationships>';
+        );
 
         $files['ppt/slideLayouts/slideLayout1.xml'] = $this->slideLayoutXml();
-        $files['ppt/slideLayouts/_rels/slideLayout1.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>'
-            . '</Relationships>';
+        $files['ppt/slideLayouts/_rels/slideLayout1.xml.rels'] = $this->relsXml(
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>'
+        );
 
         $files['ppt/theme/theme1.xml'] = $this->themeXml();
 
@@ -106,6 +135,9 @@ class PptxBuilder
             . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Default Extension="jpeg" ContentType="image/jpeg"/>'
+            . '<Default Extension="jpg" ContentType="image/jpeg"/>'
+            . '<Default Extension="png" ContentType="image/png"/>'
             . '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>'
             . '<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>'
             . '<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>'
@@ -115,12 +147,11 @@ class PptxBuilder
             . implode('', $ct)
             . '</Types>';
 
-        $files['_rels/.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>'
+        $files['_rels/.rels'] = $this->relsXml(
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>'
             . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
             . '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>'
-            . '</Relationships>';
+        );
 
         $title = (string) ($slides[0]['title'] ?? 'Bài trình bày');
         $files['docProps/core.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -146,12 +177,20 @@ class PptxBuilder
     {
         $layout = (string) ($s['layout'] ?? 'content');
         $body = match ($layout) {
-            'cover'   => $this->coverSlide($s),
-            'section' => $this->sectionSlide($s, $n),
-            'quote'   => $this->quoteSlide($s),
-            'stats'   => $this->statsSlide($s),
-            'image'   => $this->imageSlide($s),
-            default   => $this->contentSlide($s, $n),
+            'cover'    => $this->coverSlide($s, $n),
+            'image'    => $this->imageSlide($s, $n),
+            'split'    => $this->splitSlide($s, $n),
+            'stats'    => $this->statsSlide($s, $n),
+            'cards'    => $this->cardsSlide($s, $n),
+            'steps'    => $this->stepsSlide($s, $n),
+            'gallery'  => $this->gallerySlide($s, $n),
+            'compare'  => $this->compareSlide($s, $n),
+            'timeline' => $this->timelineSlide($s, $n),
+            'agenda'   => $this->agendaSlide($s, $n),
+            'section'  => $this->sectionSlide($s, $n),
+            'quote'    => $this->quoteSlide($s, $n),
+            'closing'  => $this->closingSlide($s, $n),
+            default    => $this->contentSlide($s, $n),
         };
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -167,159 +206,719 @@ class PptxBuilder
             . '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
     }
 
-    /** Trang bìa: nền gradient + dải nhấn + tiêu đề lớn. */
-    private function coverSlide(array $s): string
+    /** Bìa: ảnh phủ toàn slide, gradient tối bên trái, tiêu đề lớn. */
+    private function coverSlide(array $s, int $n): string
     {
         $t = $this->theme;
-        $xml = $this->bgRect($t['bg']);
-        // Hai khối màu mờ tạo chiều sâu
-        $xml .= $this->ellipse(8800000, -1400000, 6200000, 6200000, $t['accent'], 22);
-        $xml .= $this->ellipse(9600000, 3200000, 4400000, 4400000, $t['accent2'], 16);
-        // Chip thương hiệu bo tròn ở góc trên
-        $xml .= $this->roundRect(900000, 1380000, 2100000, 460000, $t['surface'], 40000);
-        $xml .= $this->textBox(1100000, 1470000, 1800000, 320000, 1400, $this->brand, $t['accent2'], bold: true);
-        $xml .= $this->textBox(900000, 2100000, 10200000, 2000000, 4400, (string) ($s['title'] ?? ''), $t['ink'], bold: true);
+        $img = $this->imageRun((string) ($s['image_file'] ?? ''), 0, 0, self::W, self::H);
+        if ($img === '') {
+            $xml = $this->bgGradient();
+            $xml .= $this->ellipse(8600000, -1600000, 6400000, 6400000, $t['accent'], 16);
+            $xml .= $this->ellipse(9200000, 3400000, 4200000, 4200000, $t['accent2'], 12);
+        } else {
+            $xml = $img;
+            $xml .= $this->scrim('left', 96, 30);
+            $xml .= $this->scrim('bottom', 62, 0);
+        }
+
+        // Nhãn thương hiệu
+        $xml .= $this->textBox(840000, 900000, 5200000, 380000, 1300, mb_strtoupper($this->brand), $t['accent'], bold: true, spacing: 20);
+
+        $xml .= $this->richText(
+            840000, 1360000, 7700000, 2500000,
+            $this->titleSize((string) ($s['title'] ?? ''), 4600, 3000),
+            (string) ($s['title'] ?? ''),
+            $t['ink'], $t['accent'], bold: true, lineSpacing: 92, anchor: 'b'
+        );
+
+        $xml .= $this->accentBar(840000, 4060000, 1500000, 42000);
+
         $sub = (string) ($s['subtitle'] ?? '');
         if ($sub !== '') {
-            $xml .= $this->textBox(900000, 4200000, 9600000, 1100000, 2000, $sub, $t['ink_soft']);
+            $xml .= $this->textBox(840000, 4260000, 7400000, 900000, 2000, $sub, $t['ink_soft'], lineSpacing: 130);
         }
-        // Đường kẻ nhấn
-        $xml .= $this->rect(900000, 4000000, 1600000, 46000, $t['accent'], 100);
+
+        if (!empty($s['meta'])) {
+            $xml .= $this->textBox(840000, 5700000, 7400000, 400000, 1200, (string) $s['meta'], $t['ink_soft']);
+        }
         return $xml;
     }
 
-    /** Chuyển mục: số thứ tự lớn mờ + tiêu đề. */
-    private function sectionSlide(array $s, int $n): string
+    /** Full ảnh + chữ đè — dùng cho slide nội dung giàu hình (kiểu trang 2, 4, 6 mẫu Canva). */
+    private function imageSlide(array $s, int $n): string
     {
         $t = $this->theme;
-        $xml = $this->bgRect($t['bg']);
-        $xml .= $this->ellipse(-900000, -900000, 5000000, 5000000, $t['accent'], 14);
+        $img = $this->imageRun((string) ($s['image_file'] ?? ''), 0, 0, self::W, self::H);
 
-        $num = str_pad((string) $n, 2, '0', STR_PAD_LEFT);
-        $xml .= $this->textBox(800000, 1300000, 3000000, 2200000, 9600, $num, $t['accent'], bold: true);
-        $xml .= $this->rect(820000, 3400000, 1300000, 42000, $t['accent2'], 100);
-        $xml .= $this->textBox(820000, 3600000, 9600000, 1500000, 3400, (string) ($s['title'] ?? ''), $t['ink'], bold: true);
-        $sub = (string) ($s['subtitle'] ?? '');
-        if ($sub !== '') {
-            $xml .= $this->textBox(820000, 5000000, 9600000, 900000, 1700, $sub, $t['ink_soft']);
+        if ($img === '') {
+            // Không có ảnh → dùng nền gradient, vẫn giữ bố cục chữ
+            $xml = $this->bgGradient();
+            $xml .= $this->ellipse(9000000, -1200000, 5000000, 5000000, $t['accent'], 14);
+        } else {
+            $xml = $img . $this->scrim('left', 95, 48);
         }
-        $xml .= $this->textBox(10800000, 6180000, 700000, 400000, 1100, (string) $n, $t['ink_soft'], align: 'r');
-        return $xml;
-    }
 
-    /** Nội dung: tiêu đề + bullets, tự co cỡ chữ theo số dòng. */
-    private function contentSlide(array $s, int $n): string
-    {
-        $t = $this->theme;
-        $xml = $this->bgRect($t['bg']);
-        $xml .= $this->rect(0, 0, self::W, 105000, $t['accent'], 100);
+        $title = (string) ($s['title'] ?? '');
+        $xml .= $this->richText(
+            840000, 620000, 7800000, 1700000,
+            $this->titleSize($title, 3600, 2500),
+            $title, $t['ink'], $t['accent'], bold: true, anchor: 'b', lineSpacing: 94
+        );
 
-        $xml .= $this->textBox(720000, 480000, 10400000, 1000000, 3000, (string) ($s['title'] ?? ''), $t['ink'], bold: true);
-        $xml .= $this->rect(720000, 1520000, 1100000, 40000, $t['accent2'], 100);
-
-        $bullets = array_values(array_filter(
-            array_map(static fn($b): string => trim((string) $b), (array) ($s['bullets'] ?? [])),
-            static fn(string $b): bool => $b !== ''
-        ));
-
+        $bullets = $this->cleanBullets($s);
+        $y = 2460000;
         if ($bullets) {
-            // Co chữ: 1 dòng to, nhiều dòng nhỏ dần (giữ trong khung 4.3 inch)
-            $count = count($bullets);
-            $size  = match (true) {
-                $count <= 2 => 2800,
-                $count <= 3 => 2500,
-                $count <= 5 => 2100,
-                $count <= 7 => 1800,
-                default     => 1550,
-            };
-            // Card nền vừa đủ nội dung: mỗi dòng ≈ size × 190 EMU + lề trên/dưới.
-            // (size tính bằng 1/100 pt; 1 pt = 12700 EMU, giãn dòng ~1.25)
-            $cardH = min(4400000, 520000 + $count * (int) ($size * 195));
-            $xml .= $this->roundRect(680000, 1700000, 10832000, $cardH, $t['surface'], 6000);
-            $xml .= $this->rect(680000, 1700000, 70000, $cardH, $t['accent'], 100);
-            $xml .= $this->bulletList(900000, 1900000, 10200000, $cardH - 200000, $bullets, $size);
+            $n = count($bullets);
+            $size = $n >= 6 ? 1550 : ($n >= 5 ? 1700 : ($n >= 4 ? 1850 : ($n >= 3 ? 2000 : 2200)));
+            $xml .= $this->bulletBlock(840000, $y, 7600000, 3100000, $bullets, $size, 190);
+        } elseif (($s['text'] ?? '') !== '') {
+            $xml .= $this->textBox(840000, $y, 7200000, 2000000, 1800, (string) $s['text'], $t['ink_soft'], lineSpacing: 150);
+        }
+
+        return $xml . $this->footer($n, true);
+    }
+
+    /** Ảnh trái 45% — panel chữ phải. */
+    private function splitSlide(array $s, int $n): string
+    {
+        $t = $this->theme;
+        $half = (int) (self::W * 0.46);
+
+        $xml = $this->bgFill($t['bg']);
+        $img = $this->imageRun((string) ($s['image_file'] ?? ''), 0, 0, $half, self::H);
+        if ($img !== '') {
+            $xml .= $img;
+        } else {
+            $xml .= $this->rect(0, 0, $half, self::H, $t['surface'], 100);
+            $xml .= $this->ellipse(-900000, 2400000, 3600000, 3600000, $t['accent'], 14);
+        }
+        // Vệt màu nhấn mảnh ở ranh giới ảnh/panel
+        $xml .= $this->rect($half - 52000, 0, 52000, self::H, $t['accent'], 100);
+
+        $x = $half + 560000;
+        $w = self::W - $x - 520000;
+
+        $title = (string) ($s['title'] ?? '');
+        $xml .= $this->richText(
+            $x, 760000, $w, 1500000,
+            $this->titleSize($title, 2900, 2000),
+            $title, $t['ink'], $t['accent'], bold: true, anchor: 'b'
+        );
+        $xml .= $this->accentBar($x, 2380000, 900000, 34000, $t['accent2']);
+
+        $bullets = $this->cleanBullets($s);
+        $y = 2620000;
+        if ($bullets) {
+            $n = count($bullets);
+            $size = $n >= 5 ? 1400 : ($n >= 4 ? 1550 : 1750);
+            $xml .= $this->bulletBlock($x, $y, $w, 3100000, $bullets, $size, 140);
+        } elseif (($s['text'] ?? '') !== '') {
+            $xml .= $this->textBox($x, $y, $w, 3100000, 1500, (string) $s['text'], $t['ink_soft'], lineSpacing: 150);
         }
 
         return $xml . $this->footer($n);
     }
 
-    /** Trích dẫn lớn — căn giữa theo trục dọc của slide. */
-    private function quoteSlide(array $s): string
+    /** Nội dung: tiêu đề + bullets; ảnh bên phải nếu có. */
+    private function contentSlide(array $s, int $n): string
     {
         $t = $this->theme;
-        $xml = $this->bgRect($t['bg2']);
-        // Vệt sáng lớn mờ ở góc tạo chiều sâu
-        $xml .= $this->ellipse(-1600000, 3400000, 5200000, 5200000, $t['accent'], 13);
-        $xml .= $this->ellipse(9200000, -1200000, 4600000, 4600000, $t['accent2'], 11);
+        $hasImg = $this->hasImage((string) ($s['image_file'] ?? ''));
 
-        // Thanh nhấn dọc thay cho dấu ngoặc kép (font an toàn, luôn render đúng)
-        $xml .= $this->rect(1000000, 1950000, 90000, 1500000, $t['accent'], 100);
-        $xml .= $this->roundRect(1000000, 1950000, 260000, 260000, $t['accent2'], 20000);
+        $xml = $this->bgFill($t['bg']);
+        $xml .= $this->rect(0, 0, self::W, 62000, $t['accent'], 100);
 
-        $text = (string) ($s['text'] ?? $s['title'] ?? '');
-        $xml .= $this->textBox(1350000, 2000000, 9500000, 2400000, 3000, $text, $t['ink'], italic: true, spacing: 34);
+        $textW = $hasImg ? 6300000 : 10800000;
 
-        $who = (string) ($s['subtitle'] ?? '');
-        if ($who !== '') {
-            $xml .= $this->rect(1380000, 4520000, 880000, 34000, $t['accent2'], 100);
-            $xml .= $this->textBox(1380000, 4660000, 8000000, 700000, 1600, $who, $t['ink_soft'], bold: true);
+        $title = (string) ($s['title'] ?? '');
+        $xml .= $this->richText(
+            760000, 500000, $textW, 1200000,
+            $this->titleSize($title, 3000, 2100),
+            $title, $t['ink'], $t['accent'], bold: true, anchor: 'b'
+        );
+        $xml .= $this->accentBar(760000, 1780000, 880000, 34000, $t['accent2']);
+
+        $bullets = $this->cleanBullets($s);
+        $bodyTop = 2000000;
+        $bodyH = 3900000;
+
+        if ($hasImg) {
+            $xml .= $this->imageRun((string) $s['image_file'], 7420000, 1520000, 4060000, 4060000, true);
         }
-        return $xml;
+
+        if ($bullets) {
+            $count = count($bullets);
+            $size = match (true) {
+                $count <= 2 => 2000,
+                $count <= 3 => 1850,
+                $count <= 5 => 1650,
+                $count <= 7 => 1450,
+                default     => 1300,
+            };
+            $xml .= $this->bulletBlock(760000, $bodyTop, $textW, $bodyH, $bullets, $size, $hasImg ? 150 : 170);
+        } elseif (($s['text'] ?? '') !== '') {
+            $xml .= $this->textBox(760000, $bodyTop, $textW, $bodyH, 1700, (string) $s['text'], $t['ink_soft'], lineSpacing: 150);
+        }
+
+        return $xml . $this->footer($n);
     }
 
-    /** 3 số liệu nổi bật. */
-    private function statsSlide(array $s): string
+    /** Thẻ số liệu lớn. */
+    private function statsSlide(array $s, int $n): string
     {
         $t = $this->theme;
-        $xml = $this->bgRect($t['bg']);
-        $xml .= $this->textBox(720000, 600000, 10400000, 900000, 2800, (string) ($s['title'] ?? ''), $t['ink'], bold: true);
+        $xml = $this->bgFill($t['bg']);
+        if ($this->hasImage((string) ($s['image_file'] ?? ''))) {
+            $xml = $this->imageRun((string) $s['image_file'], 0, 0, self::W, self::H) . $this->scrim('full', 86, 0);
+        }
+        $xml .= $this->rect(0, 0, self::W, 56000, $t['accent'], 100);
 
-        $stats = array_slice((array) ($s['stats'] ?? []), 0, 3);
+        $title = (string) ($s['title'] ?? '');
+        $xml .= $this->richText(760000, 520000, 10800000, 900000, 2600, $title, $t['ink'], $t['accent'], bold: true);
+
+        $stats = array_slice(array_values((array) ($s['stats'] ?? [])), 0, 4);
         $count = max(1, count($stats));
-        $gap   = 300000;
-        $cardW = (int) ((self::W - 1440000 - $gap * ($count - 1)) / $count);
-        $x     = 720000;
+        $gap = 260000;
+        $left = 760000;
+        $cardW = (int) ((self::W - $left * 2 - $gap * ($count - 1)) / $count);
+        $x = $left;
+        $cardH = 3300000;
+        $top = 1820000;
 
         foreach ($stats as $st) {
-            $xml .= $this->roundRect($x, 2100000, $cardW, 2300000, $t['surface'], 14000);
-            $xml .= $this->rect($x, 2100000, $cardW, 60000, $t['accent'], 100);
-            $xml .= $this->textBox($x + 200000, 2400000, $cardW - 400000, 1000000, 4000,
-                (string) ($st['value'] ?? ''), $t['accent2'], bold: true);
-            $xml .= $this->textBox($x + 200000, 3450000, $cardW - 400000, 800000, 1500,
-                (string) ($st['label'] ?? ''), $t['ink_soft']);
+            $xml .= $this->roundRect($x, $top, $cardW, $cardH, $t['surface'], 9000, 92);
+            $xml .= $this->rect($x, $top, $cardW, 54000, $t['accent'], 100);
+            $xml .= $this->textBox($x + 180000, $top + 340000, $cardW - 360000, 1000000, 4000,
+                (string) ($st['value'] ?? ''), $t['accent'], bold: true);
+            $xml .= $this->textBox($x + 200000, $top + 1620000, $cardW - 400000, 1300000, 1400,
+                (string) ($st['label'] ?? ''), $t['ink_soft'], lineSpacing: 130);
             $x += $cardW + $gap;
         }
 
+        return $xml . $this->footer($n);
+    }
+
+    /** 3 thẻ nội dung có số thứ tự. */
+    private function cardsSlide(array $s, int $n): string
+    {
+        $t = $this->theme;
+        $xml = $this->bgFill($t['bg']);
+
+        $title = (string) ($s['title'] ?? '');
+        $xml .= $this->richText(760000, 520000, 10800000, 900000, 2600, $title, $t['ink'], $t['accent'], bold: true);
+        $xml .= $this->accentBar(760000, 1480000, 820000, 32000, $t['accent2']);
+
+        $cards = array_slice(array_values((array) ($s['cards'] ?? $s['items'] ?? [])), 0, 3);
+        if (!$cards) {
+            $cards = array_map(static fn($b): array => ['title' => '', 'text' => (string) $b], $this->cleanBullets($s));
+        }
+        $count = max(1, min(3, count($cards)));
+        $gap = 300000;
+        $left = 760000;
+        $cardW = (int) ((self::W - $left * 2 - $gap * ($count - 1)) / $count);
+        $x = $left;
+        $top = 1740000;
+        $h = 4060000;
+
+        foreach (array_slice($cards, 0, $count) as $i => $card) {
+            $xml .= $this->roundRect($x, $top, $cardW, $h, $t['surface'], 6000, 96);
+            $xml .= $this->roundRect($x + 180000, $top + 240000, 520000, 520000, $t['accent'], 32000, 20);
+            $xml .= $this->textBox($x + 180000, $top + 300000, 520000, 420000, 1600,
+                str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT), $t['accent'], bold: true, align: 'ctr');
+
+            $cardTitle = trim((string) ($card['title'] ?? ''));
+            $cardText  = trim((string) ($card['text'] ?? $card['desc'] ?? ''));
+            $yy = $top + 920000;
+            if ($cardTitle !== '') {
+                $xml .= $this->richText($x + 180000, $yy, $cardW - 360000, 900000, 1550, $cardTitle, $t['ink'], $t['accent2'], bold: true);
+                $yy += 940000;
+            }
+            if ($cardText !== '') {
+                $xml .= $this->textBox($x + 200000, $yy, $cardW - 400000, $h - ($yy - $top) - 240000, 1300, $cardText, $t['ink_soft'], lineSpacing: 145);
+            }
+            $x += $cardW + $gap;
+        }
+
+        return $xml . $this->footer($n);
+    }
+
+    /** Danh sách đánh số cỡ lớn (kiểu "1. 2. 3." của trang 3 bộ slide mẫu). */
+    private function stepsSlide(array $s, int $n): string
+    {
+        $t = $this->theme;
+        $xml = $this->bgFill($t['bg']);
+        $onImg = $this->hasImage((string) ($s['image_file'] ?? ''));
+        if ($onImg) {
+            $xml = $this->imageRun((string) $s['image_file'], 0, 0, self::W, self::H) . $this->scrim('left', 94, 0);
+        }
+
+        $title = (string) ($s['title'] ?? '');
+        $xml .= $this->richText(800000, 560000, 9600000, 900000, 2800, $title, $t['ink'], $t['accent'], bold: true);
+
+        $steps = array_slice(array_values((array) ($s['steps'] ?? $s['items'] ?? [])), 0, 5);
+        if (!$steps) {
+            $steps = $this->cleanBullets($s);
+        }
+        $count = max(1, count($steps));
+        $slot = (int) min(1000000, (int) (4300000 / $count));
+        $top = (int) (1650000 + (4300000 - $slot * $count) / 2);
+
+        // Ray dọc nối các bước
+        $xml .= $this->rect(940000, $top + 300000, 16000, max(0, $slot * $count - 600000), $t['line'], 100);
+
+        foreach (array_slice($steps, 0, $count) as $i => $step) {
+            $label = is_array($step) ? (string) ($step['text'] ?? $step['title'] ?? '') : (string) $step;
+            $sub   = is_array($step) ? (string) ($step['desc'] ?? '') : '';
+            if ($label === '') {
+                continue;
+            }
+            $yy = $top + $slot * $i;
+
+            $xml .= $this->ellipse(852000, $yy + 40000, 192000, 192000, $t['accent'], 100);
+            $xml .= $this->textBox(1180000, $yy - 40000, 900000, 600000, 3400,
+                (string) ($i + 1), $t['accent'], bold: true);
+            $xml .= $this->textBox(1980000, $yy + 40000, 9200000, 480000, 1750, $label, $t['ink'], lineSpacing: 118);
+            if ($sub !== '') {
+                $xml .= $this->textBox(1980000, $yy + 480000, 9200000, 400000, 1200, $sub, $t['ink_soft']);
+            }
+        }
+
+        return $xml . $this->footer($n, $onImg);
+    }
+
+    /** Ba ảnh cạnh nhau + chú thích (trang 5 bộ slide mẫu). */
+    private function gallerySlide(array $s, int $n): string
+    {
+        $t = $this->theme;
+        $xml = $this->bgFill($t['bg']);
+
+        $title = (string) ($s['title'] ?? '');
+        $xml .= $this->richText(760000, 480000, 10800000, 800000, 2600, $title, $t['ink'], $t['accent'], bold: true);
+
+        $items = array_slice(array_values((array) ($s['items'] ?? $s['cards'] ?? [])), 0, 3);
+        if (!$items) {
+            $items = array_map(static fn($b): array => ['caption' => (string) $b], $this->cleanBullets($s));
+        }
+        $count = max(1, min(3, count($items)));
+        $gap = 240000;
+        $left = 620000;
+        $cellW = (int) ((self::W - $left * 2 - $gap * ($count - 1)) / $count);
+        $top = 1460000;
+        $imgH = 3620000;
+        $x = $left;
+
+        foreach (array_slice($items, 0, $count) as $i => $item) {
+            $file = (string) ($item['image_file'] ?? '');
+            if ($file === '') {
+                $file = (string) ($s['image_file' . ($i > 0 ? $i + 1 : '')] ?? '');
+            }
+            $pic = $this->imageRun($file, $x, $top, $cellW, $imgH);
+            if ($pic !== '') {
+                $xml .= $pic;
+            } else {
+                $xml .= $this->roundRect($x, $top, $cellW, $imgH, $t['surface'], 6000, 100);
+                $xml .= $this->ellipse($x + (int) ($cellW / 2) - 300000, $top + (int) ($imgH / 2) - 300000, 600000, 600000, $t['accent'], 12);
+            }
+            $cap = (string) ($item['caption'] ?? $item['title'] ?? $item['text'] ?? '');
+            if ($cap !== '') {
+                $xml .= $this->richText($x, $top + $imgH + 170000, $cellW, 560000, 1400, $cap, $t['ink'], $t['accent'], bold: true);
+            }
+            $x += $cellW + $gap;
+        }
+
+        return $xml . $this->footer($n);
+    }
+
+    /** Hai cột đối chiếu (trước/sau, ưu/nhược điểm). */
+    private function compareSlide(array $s, int $n): string
+    {
+        $t = $this->theme;
+        $xml = $this->bgFill($t['bg']);
+
+        $title = (string) ($s['title'] ?? '');
+        $xml .= $this->richText(760000, 480000, 10800000, 800000, 2600, $title, $t['ink'], $t['accent'], bold: true);
+
+        $cards = array_slice(array_values((array) ($s['cards'] ?? [])), 0, 2);
+        $bullets = $this->cleanBullets($s);
+        if (count($cards) < 2) {
+            $half = (int) ceil(count($bullets) / 2);
+            $cards = [
+                ['title' => 'Hiện tại', 'bullets' => array_slice($bullets, 0, $half)],
+                ['title' => 'Sau khi áp dụng', 'bullets' => array_slice($bullets, $half)],
+            ];
+        }
+
+        $gap = 300000;
+        $left = 760000;
+        $cardW = (int) ((self::W - $left * 2 - $gap) / 2);
+        $x = $left;
+        $top = 1500000;
+        $h = 4300000;
+        $accents = [$t['accent2'], $t['accent']];
+
+        foreach (array_slice($cards, 0, 2) as $i => $card) {
+            $accent = $accents[$i] ?? $t['accent'];
+            $xml .= $this->roundRect($x, $top, $cardW, $h, $t['surface'], 6000, 96);
+            $xml .= $this->rect($x, $top, $cardW, 52000, $accent, 100);
+            $xml .= $this->richText($x + 220000, $top + 240000, $cardW - 440000, 620000, 1550,
+                (string) ($card['title'] ?? ($i === 0 ? 'Hiện tại' : 'Sau khi áp dụng')), $t['ink'], $accent, bold: true);
+
+            $list = array_values(array_filter(array_map(
+                static fn($b): string => is_array($b) ? (string) ($b['text'] ?? '') : (string) $b,
+                (array) ($card['bullets'] ?? [])
+            ), static fn(string $b): bool => trim($b) !== ''));
+
+            if ($list) {
+                $xml .= $this->bulletBlock($x + 240000, $top + 1000000, $cardW - 480000, $h - 1160000, $list, 1400, 150, $accent);
+            } elseif (($card['text'] ?? '') !== '') {
+                $xml .= $this->textBox($x + 220000, $top + 960000, $cardW - 440000, $h - 1120000, 1250,
+                    (string) $card['text'], $t['ink_soft'], lineSpacing: 145);
+            }
+            $x += $cardW + $gap;
+        }
+
+        return $xml . $this->footer($n);
+    }
+
+    /** Mốc thời gian ngang. */
+    private function timelineSlide(array $s, int $n): string
+    {
+        $t = $this->theme;
+        $xml = $this->bgFill($t['bg']);
+
+        $title = (string) ($s['title'] ?? '');
+        $xml .= $this->richText(760000, 480000, 10800000, 800000, 2600, $title, $t['ink'], $t['accent'], bold: true);
+
+        $items = array_slice(array_values((array) ($s['steps'] ?? $s['items'] ?? [])), 0, 4);
+        if (!$items) {
+            $items = array_map(static fn($b): array => ['text' => (string) $b], $this->cleanBullets($s));
+        }
+        $count = max(1, count($items));
+        $left = 760000;
+        $right = 760000;
+        $span = self::W - $left - $right;
+        $step = (int) ($span / $count);
+        $lineY = 3180000;
+
+        $xml .= $this->rect($left, $lineY, $span, 30000, $t['line'], 100);
+
+        foreach (array_slice($items, 0, $count) as $i => $item) {
+            $cx = $left + $step * $i + (int) ($step / 2);
+            $when = (string) ($item['when'] ?? $item['title'] ?? '');
+            $what = (string) ($item['text'] ?? $item['desc'] ?? '');
+
+            $xml .= $this->ellipse($cx - 130000, $lineY - 115000, 260000, 260000, $t['accent'], 100);
+            $xml .= $this->ellipse($cx - 55000, $lineY - 40000, 110000, 110000, $t['bg'], 100);
+            if ($when !== '') {
+                $xml .= $this->textBox($cx - (int) ($step / 2) + 60000, $lineY - 900000, $step - 120000, 600000, 1800,
+                    $when, $t['accent'], bold: true, align: 'ctr', anchor: 'b');
+            }
+            if ($what !== '') {
+                $xml .= $this->textBox($cx - (int) ($step / 2) + 60000, $lineY + 300000, $step - 120000, 1700000, 1300,
+                    $what, $t['ink_soft'], lineSpacing: 138, align: 'ctr');
+            }
+        }
+
+        return $xml . $this->footer($n);
+    }
+
+    /** Mục lục đánh số. */
+    private function agendaSlide(array $s, int $n): string
+    {
+        $t = $this->theme;
+        $xml = $this->bgFill($t['bg']);
+        $xml .= $this->ellipse(9400000, -2200000, 5200000, 5200000, $t['accent'], 12);
+
+        $title = (string) ($s['title'] ?? 'Nội dung');
+        $xml .= $this->richText(900000, 620000, 9000000, 900000, 3000, $title, $t['ink'], $t['accent'], bold: true);
+        $xml .= $this->accentBar(900000, 1620000, 820000, 32000, $t['accent2']);
+
+        $items = array_slice(array_values((array) ($s['items'] ?? [])), 0, 6);
+        if (!$items) {
+            $items = array_map(static fn($b): array => ['text' => (string) $b], $this->cleanBullets($s));
+        }
+        $y = 1980000;
+        $gap = (int) min(720000, (4000000 / max(1, count($items))));
+
+        foreach ($items as $i => $item) {
+            $label = (string) ($item['text'] ?? $item['title'] ?? '');
+            if ($label === '') {
+                continue;
+            }
+            $xml .= $this->textBox(900000, $y, 620000, 460000, 1800,
+                str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT), $t['accent'], bold: true);
+            $xml .= $this->textBox(1540000, $y, 8600000, 460000, 1600, $label, $t['ink']);
+            $xml .= $this->rect(900000, $y + $gap - 120000, 9200000, 10000, $t['line'], 100);
+            $y += $gap;
+        }
+
+        return $xml . $this->footer($n);
+    }
+
+    /** Chuyển chương: số lớn + tiêu đề. */
+    private function sectionSlide(array $s, int $n): string
+    {
+        $t = $this->theme;
+        $xml = $this->bgFill($t['bg']);
+        if ($this->hasImage((string) ($s['image_file'] ?? ''))) {
+            $xml = $this->imageRun((string) $s['image_file'], 0, 0, self::W, self::H) . $this->scrim('left', 94, 40);
+        } else {
+            $xml .= $this->ellipse(-1000000, -1000000, 5200000, 5200000, $t['accent'], 12);
+            $xml .= $this->ellipse(9200000, 3600000, 4200000, 4200000, $t['accent2'], 10);
+        }
+
+        $num = str_pad((string) ($s['_section_no'] ?? $n), 2, '0', STR_PAD_LEFT);
+        $xml .= $this->textBox(860000, 1420000, 3400000, 1800000, 8600, $num, $t['accent'], bold: true, anchor: 'b');
+        $xml .= $this->accentBar(890000, 3320000, 1300000, 40000, $t['accent2']);
+
+        $title = (string) ($s['title'] ?? '');
+        $xml .= $this->richText(870000, 3480000, 9600000, 1300000,
+            $this->titleSize($title, 3200, 2300), $title, $t['ink'], $t['accent'], bold: true);
+
+        $sub = (string) ($s['subtitle'] ?? '');
+        if ($sub !== '') {
+            $xml .= $this->textBox(890000, 4820000, 9200000, 800000, 1600, $sub, $t['ink_soft'], lineSpacing: 140);
+        }
+
+        return $xml . $this->footer($n, $this->hasImage((string) ($s['image_file'] ?? '')));
+    }
+
+    /** Trích dẫn lớn. */
+    private function quoteSlide(array $s, int $n): string
+    {
+        $t = $this->theme;
+        $xml = $this->bgFill($t['bg2']);
+        $onImg = $this->hasImage((string) ($s['image_file'] ?? ''));
+        if ($onImg) {
+            $xml = $this->imageRun((string) $s['image_file'], 0, 0, self::W, self::H) . $this->scrim('full', 86, 0);
+        } else {
+            $xml .= $this->ellipse(-1600000, 3400000, 5200000, 5200000, $t['accent'], 12);
+            $xml .= $this->ellipse(9200000, -1200000, 4600000, 4600000, $t['accent2'], 10);
+        }
+
+        $text = (string) (($s['text'] ?? '') !== '' ? $s['text'] : ($s['title'] ?? ''));
+        $len = mb_strlen($text);
+        $size = $len > 190 ? 1850 : ($len > 130 ? 2150 : ($len > 70 ? 2350 : 2600));
+
+        // Ước lượng số dòng để canh giữa cả khối (trích dẫn + tác giả) theo chiều dọc
+        $boxW = 9800000;
+        $charW = $size * 660;                        // EMU / ký tự (xấp xỉ, font semibold)
+        $perLine = max(20, (int) ($boxW / $charW));
+        $lines = max(1, (int) ceil($len / $perLine));
+        $textH = (int) ($lines * $size * 205);
+        $who = (string) ($s['subtitle'] ?? '');
+        $whoH = $who !== '' ? 520000 : 0;
+        $blockH = $textH + $whoH + 300000;
+        $top = (int) max(900000, (self::H - $blockH) / 2);
+
+        // Thanh nhấn dọc + nhãn nhỏ: an toàn về font, vẫn tạo điểm nhấn thị giác
+        $xml .= $this->roundRect(1000000, $top, 96000, $textH, $t['accent'], 50000, 100);
+        $xml .= $this->textBox(1220000, $top - 400000, 4200000, 320000, 1000,
+            'TRÍCH DẪN', $t['ink_soft'], bold: true, spacing: 80);
+
+        $xml .= $this->richText(1220000, $top, $boxW, $textH + 240000, $size, $text, $t['ink'], $t['accent'],
+            italic: true, lineSpacing: 152, anchor: 't');
+
+        if ($who !== '') {
+            $xml .= $this->textBox(1220000, $top + $textH + 220000, $boxW, 520000, 1450, '— ' . $who,
+                $t['accent2'], bold: true);
+        }
+
+        return $xml . $this->footer($n, $onImg);
+    }
+
+    /** Kết: cảm ơn + liên hệ. */
+    private function closingSlide(array $s, int $n): string
+    {
+        $t = $this->theme;
+        $xml = $this->bgFill($t['bg']);
+        if ($this->hasImage((string) ($s['image_file'] ?? ''))) {
+            $xml = $this->imageRun((string) $s['image_file'], 0, 0, self::W, self::H) . $this->scrim('full', 90, 0);
+        } else {
+            $xml .= $this->ellipse(8200000, -1400000, 6400000, 6400000, $t['accent'], 16);
+            $xml .= $this->ellipse(-1200000, 3800000, 4200000, 4200000, $t['accent2'], 10);
+        }
+
+        $title = (string) (($s['title'] ?? '') !== '' ? $s['title'] : 'Xin cảm ơn!');
+        $xml .= $this->richText(0, 1900000, self::W, 1700000, 4600, $title, $t['ink'], $t['accent'],
+            bold: true, align: 'ctr', anchor: 'b');
+
+        $xml .= $this->rect((int) (self::W / 2) - 780000, 3820000, 1560000, 40000, $t['accent'], 100);
+
+        $sub = (string) ($s['subtitle'] ?? '');
+        if ($sub !== '') {
+            $xml .= $this->textBox(1200000, 4020000, self::W - 2400000, 900000, 1700, $sub, $t['ink_soft'], align: 'ctr', lineSpacing: 140);
+        }
+        $xml .= $this->textBox(0, 5980000, self::W, 400000, 1200, $this->brand, $t['ink_soft'], align: 'ctr');
         return $xml;
     }
 
-    /** Tiêu đề + khung mô tả hình minh hoạ. */
-    private function imageSlide(array $s): string
+    /* =========================================================
+       Khối dùng chung
+       ========================================================= */
+
+    private function footer(int $n, bool $onImage = false): string
     {
         $t = $this->theme;
-        $xml = $this->bgRect($t['bg']);
-        $xml .= $this->textBox(720000, 480000, 10400000, 900000, 2800, (string) ($s['title'] ?? ''), $t['ink'], bold: true);
-        $xml .= $this->roundRect(720000, 1550000, 10752000, 4200000, $t['surface'], 12000);
-        $xml .= $this->textBox(1000000, 3200000, 9800000, 900000, 1600,
-            (string) ($s['text'] ?? 'Hình minh hoạ'), $t['ink_soft'], align: 'ctr');
-        return $xml;
+        $xml = '';
+        if ($onImage) {
+            // Ảnh nền có thể sáng ở đáy → thêm dải mờ để chữ đọc được
+            $xml .= '<p:sp><p:nvSpPr><p:cNvPr id="' . $this->id() . '" name="footscrim"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
+                . '<p:spPr><a:xfrm><a:off x="0" y="6060000"/><a:ext cx="' . self::W . '" cy="' . (self::H - 6060000) . '"/></a:xfrm>'
+                . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+                . '<a:solidFill><a:srgbClr val="000000"><a:alpha val="38000"/></a:srgbClr></a:solidFill>'
+                . '<a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
+        }
+        return $xml . $this->textBox(760000, 6290000, 5200000, 380000, 1000, $this->brand, $t['ink_soft'])
+            . $this->textBox(10900000, 6290000, 500000, 380000, 1000, (string) $n, $t['ink_soft'], align: 'r');
     }
 
-    /** Footer: thương hiệu + số trang. */
-    private function footer(int $n): string
+    /** Lấy danh sách bullet đã làm sạch. */
+    private function cleanBullets(array $s): array
     {
-        $t = $this->theme;
-        return $this->textBox(720000, 6180000, 6000000, 400000, 1100, $this->brand, $t['ink_soft'])
-            . $this->textBox(10800000, 6180000, 700000, 400000, 1100, (string) $n, $t['ink_soft'], align: 'r');
+        return array_values(array_filter(
+            array_map(static fn($b): string => trim((string) (is_array($b) ? ($b['text'] ?? '') : $b)), (array) ($s['bullets'] ?? [])),
+            static fn(string $b): bool => $b !== ''
+        ));
+    }
+
+    /** Cỡ tiêu đề co theo độ dài để không tràn khung. */
+    private function titleSize(string $title, int $big, int $small): int
+    {
+        $len = mb_strlen($title);
+        if ($len <= 22) {
+            return $big;
+        }
+        if ($len <= 40) {
+            return (int) ($big * 0.86);
+        }
+        if ($len <= 64) {
+            return (int) ($big * 0.74);
+        }
+        return $small;
+    }
+
+    private function hasImage(string $file): bool
+    {
+        return SlideImageService::path($file) !== null;
+    }
+
+    /* =========================================================
+       Ảnh
+       ========================================================= */
+
+    /**
+     * Thêm ảnh vào slide hiện tại và trả về XML <p:pic>.
+     * Trả về '' nếu không có tệp ảnh hợp lệ.
+     */
+    private function imageRun(string $file, int $x, int $y, int $w, int $h, bool $rounded = false): string
+    {
+        $path = SlideImageService::path($file);
+        if ($path === null) {
+            return '';
+        }
+        $info = @getimagesize($path);
+        if ($info === false || $info[0] < 1 || $info[1] < 1) {
+            return '';
+        }
+
+        $n = $this->currentSlideNo;
+        $this->mediaSeq++;
+        $mediaName = 'image' . $this->mediaSeq . '.jpg';
+        $relId = 'rId' . (100 + $this->mediaSeq);
+
+        if (!isset($this->slideImages[$n])) {
+            $this->slideImages[$n] = [];
+        }
+        $this->slideImages[$n][$mediaName] = $relId;
+
+        // Media gốc luôn là JPEG (SlideImageService chuẩn hoá) → đổi tên .jpg
+        $this->pendingMedia[$mediaName] = $path;
+
+        // Cắt ảnh theo tỉ lệ khung (cover)
+        $imgRatio = $info[0] / $info[1];
+        $boxRatio = $w / max(1, $h);
+        $l = $t = $r = $b = 0;
+        if ($imgRatio > $boxRatio) {
+            $crop = (int) round((1 - $boxRatio / $imgRatio) * 50000);
+            $l = $crop;
+            $r = $crop;
+        } else {
+            $crop = (int) round((1 - ($imgRatio / $boxRatio)) * 50000);
+            $t = $crop;
+            $b = $crop;
+        }
+        $srcRect = ($l + $t + $r + $b) > 0
+            ? '<a:srcRect l="' . $l . '" t="' . $t . '" r="' . $r . '" b="' . $b . '"/>'
+            : '';
+
+        $geom = $rounded
+            ? '<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 4000"/></a:avLst></a:prstGeom>'
+            : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
+
+        return '<p:pic><p:nvPicPr><p:cNvPr id="' . $this->id() . '" name="' . $mediaName . '"/>'
+            . '<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>'
+            . '<p:blipFill><a:blip r:embed="' . $relId . '"/>' . $srcRect
+            . '<a:stretch><a:fillRect/></a:stretch></p:blipFill>'
+            . '<p:spPr><a:xfrm><a:off x="' . $x . '" y="' . $y . '"/><a:ext cx="' . $w . '" cy="' . $h . '"/></a:xfrm>'
+            . $geom . '</p:spPr></p:pic>';
+    }
+
+    /** Lớp phủ tối giúp chữ trắng đọc được trên ảnh. */
+    private function scrim(string $dir, int $strength = 90, int $fadeAt = 20): string
+    {
+        if ($dir === 'full') {
+            return $this->rect(0, 0, self::W, self::H, '000000', $strength);
+        }
+
+        // ang: 0 = trái→phải, 5400000 = trên→dưới
+        $ang = $dir === 'bottom' ? 5400000 : 0;
+        $a = max(1, min(100, $strength)) * 1000;
+        $mid = (int) ($a * 0.52);
+        $midPos = $dir === 'bottom' ? 42000 : 58000;
+
+        return '<p:sp><p:nvSpPr><p:cNvPr id="' . $this->id() . '" name="scrim"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
+            . '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' . self::W . '" cy="' . self::H . '"/></a:xfrm>'
+            . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+            . '<a:gradFill rotWithShape="1"><a:gsLst>'
+            . '<a:gs pos="0"><a:srgbClr val="000000"><a:alpha val="' . $a . '"/></a:srgbClr></a:gs>'
+            . '<a:gs pos="' . $midPos . '"><a:srgbClr val="000000"><a:alpha val="' . $mid . '"/></a:srgbClr></a:gs>'
+            . '<a:gs pos="100000"><a:srgbClr val="000000"><a:alpha val="0"/></a:srgbClr></a:gs>'
+            . '</a:gsLst><a:lin ang="' . $ang . '" scaled="0"/></a:gradFill>'
+            . '<a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
     }
 
     /* =========================================================
        Hình khối & chữ
        ========================================================= */
 
-    private function bgRect(string $color): string
+    private array $pendingMedia = [];
+
+    /** Theo dõi slide đang dựng để gắn ảnh vào đúng rels. */
+    private int $currentSlideNo = 1;
+
+    private function bgFill(string $color): string
     {
         return $this->rect(0, 0, self::W, self::H, $color, 100);
+    }
+
+    /** Nền gradient chéo hai màu của theme. */
+    private function bgGradient(): string
+    {
+        $t = $this->theme;
+        return '<p:sp><p:nvSpPr><p:cNvPr id="' . $this->id() . '" name="bg"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
+            . '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' . self::W . '" cy="' . self::H . '"/></a:xfrm>'
+            . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+            . '<a:gradFill rotWithShape="1"><a:gsLst>'
+            . '<a:gs pos="0"><a:srgbClr val="' . $t['bg'] . '"/></a:gs>'
+            . '<a:gs pos="100000"><a:srgbClr val="' . $t['bg2'] . '"/></a:gs>'
+            . '</a:gsLst><a:lin ang="2700000" scaled="0"/></a:gradFill>'
+            . '<a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
+    }
+
+    private function accentBar(int $x, int $y, int $w, int $h, ?string $color = null): string
+    {
+        return $this->roundRect($x, $y, $w, $h, $color ?? $this->theme['accent'], 50000, 100);
     }
 
     private function rect(int $x, int $y, int $w, int $h, string $color, int $alpha = 100): string
@@ -333,45 +932,99 @@ class PptxBuilder
             . '<a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
     }
 
-    private function roundRect(int $x, int $y, int $w, int $h, string $color, int $radius = 12000): string
+    private function roundRect(int $x, int $y, int $w, int $h, string $color, int $radius = 12000, int $alpha = 100): string
     {
+        $alphaXml = $alpha < 100 ? '<a:alpha val="' . ($alpha * 1000) . '"/>' : '';
         return '<p:sp><p:nvSpPr><p:cNvPr id="' . $this->id() . '" name="panel"/>'
             . '<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>'
             . '<a:xfrm><a:off x="' . $x . '" y="' . $y . '"/><a:ext cx="' . $w . '" cy="' . $h . '"/></a:xfrm>'
             . '<a:prstGeom prst="roundRect"><a:avLst>'
             . '<a:gd name="adj" fmla="val ' . $radius . '"/></a:avLst></a:prstGeom>'
-            . '<a:solidFill><a:srgbClr val="' . $color . '"/></a:solidFill>'
+            . '<a:solidFill><a:srgbClr val="' . $color . '">' . $alphaXml . '</a:srgbClr></a:solidFill>'
             . '<a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
     }
 
     private function ellipse(int $x, int $y, int $w, int $h, string $color, int $alpha = 20): string
     {
+        $alphaXml = $alpha > 0 ? '<a:alpha val="' . ($alpha * 1000) . '"/>' : '';
         return '<p:sp><p:nvSpPr><p:cNvPr id="' . $this->id() . '" name="blob"/>'
             . '<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>'
             . '<a:xfrm><a:off x="' . $x . '" y="' . $y . '"/><a:ext cx="' . $w . '" cy="' . $h . '"/></a:xfrm>'
             . '<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>'
-            . '<a:solidFill><a:srgbClr val="' . $color . '"><a:alpha val="' . ($alpha * 1000) . '"/></a:srgbClr></a:solidFill>'
+            . '<a:solidFill><a:srgbClr val="' . $color . '">' . $alphaXml . '</a:srgbClr></a:solidFill>'
             . '<a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
+    }
+
+    /** Chia chuỗi thành các đoạn, đoạn nằm trong **...** sẽ tô màu nhấn. */
+    private function segments(string $text): array
+    {
+        $text = $this->plain($text);
+        if ($text === '') {
+            return [];
+        }
+        // Tách **đậm** — xen kẽ thường/nhấn
+        $parts = preg_split('~\*\*(.+?)\*\*~u', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
+        $out = [];
+        foreach ($parts as $i => $part) {
+            if ($part === '') {
+                continue;
+            }
+            $out[] = ['text' => $part, 'accent' => ($i % 2) === 1];
+        }
+        return $out;
+    }
+
+    /** Đoạn văn nhiều run, hỗ trợ **từ khoá nhấn màu**. */
+    private function richText(
+        int $x, int $y, int $w, int $h,
+        int $size, string $text, string $color, string $accentColor,
+        bool $bold = false, bool $italic = false, string $align = 'l',
+        string $anchor = 't', int $lineSpacing = 100
+    ): string {
+        if (trim($text) === '') {
+            return '';
+        }
+        $segs = $this->segments($text);
+        if (!$segs) {
+            return '';
+        }
+
+        $runs = '';
+        foreach ($segs as $seg) {
+            $c = $seg['accent'] ? $accentColor : $color;
+            $b = $bold || $seg['accent'];
+            $runs .= '<a:r><a:rPr lang="vi-VN" sz="' . $size . '"'
+                . ($b ? ' b="1"' : '') . ($italic ? ' i="1"' : '')
+                . ' dirty="0"><a:solidFill><a:srgbClr val="' . $c . '"/></a:solidFill>'
+                . '<a:latin typeface="' . $this->theme['font_head'] . '"/>'
+                . '<a:cs typeface="' . $this->theme['font_head'] . '"/></a:rPr>'
+                . '<a:t>' . $this->esc($seg['text']) . '</a:t></a:r>';
+        }
+
+        return $this->textFrame($x, $y, $w, $h, $align, $anchor,
+            '<a:p><a:pPr algn="' . $align . '"><a:lnSpc><a:spcPct val="' . $lineSpacing . '000"/></a:lnSpc></a:pPr>'
+            . $runs . '</a:p>');
     }
 
     private function textBox(
         int $x, int $y, int $w, int $h,
         int $size, string $text, string $color,
-        bool $bold = false, bool $italic = false, string $align = 'l', int $spacing = 0
+        bool $bold = false, bool $italic = false, string $align = 'l',
+        int $spacing = 0, int $lineSpacing = 100, string $anchor = 't'
     ): string {
         if ($text === '') {
             return '';
         }
-        $alignXml = '<a:pPr algn="' . $align . '"/>';
-
         return '<p:sp><p:nvSpPr><p:cNvPr id="' . $this->id() . '" name="text"/>'
             . '<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>'
             . '<a:xfrm><a:off x="' . $x . '" y="' . $y . '"/><a:ext cx="' . $w . '" cy="' . $h . '"/></a:xfrm>'
             . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
-            . '<p:txBody><a:bodyPr wrap="square" anchor="t"><a:normAutofit/></a:bodyPr>'
+            . '<p:txBody><a:bodyPr wrap="square" anchor="' . $anchor . '"><a:normAutofit/></a:bodyPr>'
             . '<a:lstStyle/>'
-            . '<a:p>' . $alignXml
-            . '<a:pPr algn="' . $align . '"><a:lnSpc><a:spcPct val="' . (100 + $spacing) . '000"/></a:lnSpc></a:pPr>'
+            . '<a:p><a:pPr algn="' . $align . '">'
+            . '<a:lnSpc><a:spcPct val="' . $lineSpacing . '000"/></a:lnSpc>'
+            . ($spacing > 0 ? '<a:spcBef><a:spcPts val="' . $spacing . '"/></a:spcBef>' : '')
+            . '</a:pPr>'
             . '<a:r><a:rPr lang="vi-VN" sz="' . $size . '"'
             . ($bold ? ' b="1"' : '') . ($italic ? ' i="1"' : '')
             . ' dirty="0"><a:solidFill><a:srgbClr val="' . $color . '"/></a:solidFill>'
@@ -380,45 +1033,71 @@ class PptxBuilder
             . '</p:txBody></p:sp>';
     }
 
-    /** Danh sách bullet có dấu chấm tròn màu nhấn. */
-    private function bulletList(int $x, int $y, int $w, int $h, array $items, int $size): string
+    private function textFrame(int $x, int $y, int $w, int $h, string $align, string $anchor, string $paras): string
     {
+        return '<p:sp><p:nvSpPr><p:cNvPr id="' . $this->id() . '" name="rich"/>'
+            . '<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>'
+            . '<a:xfrm><a:off x="' . $x . '" y="' . $y . '"/><a:ext cx="' . $w . '" cy="' . $h . '"/></a:xfrm>'
+            . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
+            . '<p:txBody><a:bodyPr wrap="square" anchor="' . $anchor . '"><a:normAutofit/></a:bodyPr>'
+            . '<a:lstStyle/>' . $paras . '</p:txBody></p:sp>';
+    }
+
+    /**
+     * Danh sách bullet. Dùng chấm tròn nhỏ màu nhấn, giãn dòng rộng cho dễ đọc
+     * trên máy chiếu; bullet cấp 2 (bắt đầu bằng "- ") thụt vào và nhạt hơn.
+     */
+    private function bulletBlock(
+        int $x, int $y, int $w, int $h, array $items, int $size,
+        int $gapPts = 150, ?string $dotColor = null
+    ): string {
         $t = $this->theme;
+        $dot = $dotColor ?? $t['accent'];
+
         $paras = '';
         foreach ($items as $item) {
-            // Bullet cấp 2 nếu bắt đầu bằng '- ' hoặc '  '
             $isSub = str_starts_with($item, '- ');
             if ($isSub) {
                 $item = substr($item, 2);
             }
+            $sz = $isSub ? (int) ($size * 0.88) : $size;
             $indent = $isSub ? 2 : 1;
-            $sz = $isSub ? (int) ($size * 0.86) : $size;
+            $color = $isSub ? $t['ink_soft'] : $t['ink'];
+            $bulletColor = $isSub ? $t['ink_soft'] : $dot;
+
+            $runs = '';
+            foreach ($this->segments($item) as $seg) {
+                $runs .= '<a:r><a:rPr lang="vi-VN" sz="' . $sz . '"'
+                    . ($seg['accent'] ? ' b="1"' : '') . ' dirty="0">'
+                    . '<a:solidFill><a:srgbClr val="' . ($seg['accent'] ? $t['accent'] : $color) . '"/></a:solidFill>'
+                    . '<a:latin typeface="' . $t['font'] . '"/></a:rPr>'
+                    . '<a:t>' . $this->esc($seg['text']) . '</a:t></a:r>';
+            }
 
             $paras .= '<a:p>'
-                . '<a:pPr marL="' . ($indent * 342900) . '" indent="-342900" lvl="' . ($isSub ? 1 : 0) . '">'
-                . '<a:spcBef><a:spcPts val="' . ($isSub ? 400 : 900) . '"/></a:spcBef>'
-                . '<a:buClr><a:srgbClr val="' . ($isSub ? $t['ink_soft'] : $t['accent2']) . '"/></a:buClr>'
-                . '<a:buSzPct val="90000"/>'
+                . '<a:pPr marL="' . ($indent * 400000) . '" indent="-400000" lvl="' . ($isSub ? 1 : 0) . '">'
+                . '<a:lnSpc><a:spcPct val="118000"/></a:lnSpc>'
+                . '<a:spcBef><a:spcPts val="' . ($isSub ? (int) ($gapPts * 0.5) : $gapPts) . '"/></a:spcBef>'
+                . '<a:buClr><a:srgbClr val="' . $bulletColor . '"/></a:buClr>'
+                . '<a:buSzPct val="100000"/>'
                 . '<a:buFont typeface="Arial"/>'
-                . '<a:buChar char="' . ($isSub ? '–' : '●') . '"/>'
-                . '</a:pPr>'
-                . '<a:r><a:rPr lang="vi-VN" sz="' . $sz . '" dirty="0">'
-                . '<a:solidFill><a:srgbClr val="' . ($isSub ? $t['ink_soft'] : $t['ink']) . '"/></a:solidFill>'
-                . '<a:latin typeface="' . $this->theme['font'] . '"/></a:rPr>'
-                . '<a:t>' . $this->esc($item) . '</a:t></a:r></a:p>';
+                . '<a:buChar char="' . ($isSub ? '–' : '•') . '"/>'
+                . '</a:pPr>' . $runs . '</a:p>';
         }
 
-        return '<p:sp><p:nvSpPr><p:cNvPr id="' . $this->id() . '" name="bullets"/>'
-            . '<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>'
-            . '<a:xfrm><a:off x="' . $x . '" y="' . $y . '"/><a:ext cx="' . $w . '" cy="' . $h . '"/></a:xfrm>'
-            . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
-            . '<p:txBody><a:bodyPr wrap="square" anchor="t"><a:normAutofit/></a:bodyPr>'
-            . '<a:lstStyle/>' . $paras . '</p:txBody></p:sp>';
+        return $this->textFrame($x, $y, $w, $h, 'l', 't', $paras);
     }
 
     /* =========================================================
        Master / layout / theme
        ========================================================= */
+
+    private function relsXml(string $relationships): string
+    {
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . $relationships . '</Relationships>';
+    }
 
     private function slideMasterXml(): string
     {
@@ -468,10 +1147,10 @@ class PptxBuilder
             . '<a:lt2><a:srgbClr val="' . $t['bg2'] . '"/></a:lt2>'
             . '<a:accent1><a:srgbClr val="' . $t['accent'] . '"/></a:accent1>'
             . '<a:accent2><a:srgbClr val="' . $t['accent2'] . '"/></a:accent2>'
-            . '<a:accent3><a:srgbClr val="' . $t['accent'] . '"/></a:accent3>'
-            . '<a:accent4><a:srgbClr val="' . $t['accent2'] . '"/></a:accent4>'
-            . '<a:accent5><a:srgbClr val="' . $t['ink_soft'] . '"/></a:accent5>'
-            . '<a:accent6><a:srgbClr val="' . $t['surface'] . '"/></a:accent6>'
+            . '<a:accent3><a:srgbClr val="' . $t['accent3'] . '"/></a:accent3>'
+            . '<a:accent4><a:srgbClr val="' . $t['ink_soft'] . '"/></a:accent4>'
+            . '<a:accent5><a:srgbClr val="' . $t['surface2'] . '"/></a:accent5>'
+            . '<a:accent6><a:srgbClr val="' . $t['line'] . '"/></a:accent6>'
             . '<a:hlink><a:srgbClr val="' . $t['accent2'] . '"/></a:hlink>'
             . '<a:folHlink><a:srgbClr val="' . $t['accent'] . '"/></a:folHlink>'
             . '</a:clrScheme>'
@@ -501,8 +1180,6 @@ class PptxBuilder
 
     /* ---------------- Tiện ích ---------------- */
 
-    private int $nextId = 2;
-
     private function id(): int
     {
         return $this->nextId++;
@@ -516,6 +1193,9 @@ class PptxBuilder
         foreach ($files as $name => $content) {
             $zip->addFromString($name, $content);
         }
+        foreach ($this->pendingMedia as $mediaName => $path) {
+            $zip->addFile($path, 'ppt/media/' . $mediaName);
+        }
         $zip->close();
         $data = (string) file_get_contents($tmp);
         @unlink($tmp);
@@ -525,14 +1205,15 @@ class PptxBuilder
     /** Bóc markdown nhẹ để chữ trên slide sạch (PPTX không render ** hay `). */
     private function plain(string $value): string
     {
-        $value = preg_replace('~\*\*(.+?)\*\*~u', '$1', $value) ?? $value;
-        $value = preg_replace('~(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])~u', '$1', $value) ?? $value;
         $value = preg_replace('~`([^`]+)`~u', '$1', $value) ?? $value;
-        return $value;
+        $value = preg_replace('~(?<![\w*])\*(?![\s*])(.+?)(?<![\s*])\*(?![\w*])~u', '$1', $value) ?? $value;
+        return trim($value);
     }
 
     private function esc(string $value): string
     {
-        return htmlspecialchars($this->plain($value), ENT_QUOTES | ENT_XML1, 'UTF-8');
+        // Ở đây KHÔNG gọi plain() để giữ nguyên dấu ** đã tách thành run nhấn màu.
+        $value = str_replace('**', '', $value);
+        return htmlspecialchars($value, ENT_QUOTES | ENT_XML1, 'UTF-8');
     }
 }

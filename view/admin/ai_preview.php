@@ -21,6 +21,7 @@ $slides  = (array) ($outline['slides'] ?? []);
 $blocks  = (array) ($outline['blocks'] ?? []);
 $count   = $isPptx ? count($slides) : count($blocks);
 ?>
+<link rel="stylesheet" href="<?= asset('/assets/css/ai-chat.css') ?>">
 <link rel="stylesheet" href="<?= asset('/assets/css/ai-preview.css') ?>">
 
 <!-- ============ Thanh công cụ ============ -->
@@ -57,99 +58,17 @@ $count   = $isPptx ? count($slides) : count($blocks);
 </div>
 
 <?php if ($isPptx): ?>
-    <?php
-    $t = $theme;
-    $grad = 'linear-gradient(135deg,#' . e($t['bg']) . ' 0%,#' . e($t['bg2']) . ' 100%)';
-    ?>
-
     <div class="prev-stage" id="prev-stage" data-view="grid">
-        <?php foreach ($slides as $i => $s): ?>
-            <?php
-            $lay      = (string) ($s['layout'] ?? 'content');
-            $isCover  = $lay === 'cover';
-            $isSect   = $lay === 'section';
-            $isQuote  = $lay === 'quote';
-            $isStats  = $lay === 'stats';
-            $dark     = $lay !== 'content' || true;
-            ?>
-            <div class="sl" data-index="<?= $i ?>">
-                <div class="sl-canvas" style="background:<?= ($isCover || $isSect || $isQuote) ? $grad : '#' . e($t['bg']) ?>;color:#<?= e($t['ink']) ?>">
-
-                    <?php if ($isCover || $isSect || $isQuote): ?>
-                        <span class="sl-blob" style="background:#<?= e($t['accent']) ?>"></span>
-                    <?php endif; ?>
-
-                    <?php if ($lay === 'content'): ?>
-                        <span class="sl-topline" style="background:#<?= e($t['accent']) ?>"></span>
-                    <?php endif; ?>
-
-                    <span class="sl-num" style="color:#<?= e($t['ink_soft']) ?>">
-                        <?= $i + 1 ?>/<?= count($slides) ?>
-                    </span>
-
-                    <?php if ($isCover): ?>
-                        <span class="sl-chip" style="background:#<?= e($t['surface']) ?>;color:#<?= e($t['accent2']) ?>">
-                            MAI HUY HOẠT
-                        </span>
-                        <div class="sl-h1"><?= e((string) ($s['title'] ?? '')) ?></div>
-                        <span class="sl-rule" style="background:#<?= e($t['accent']) ?>"></span>
-                        <div class="sl-sub" style="color:#<?= e($t['ink_soft']) ?>"><?= e((string) ($s['subtitle'] ?? '')) ?></div>
-
-                    <?php elseif ($isSect): ?>
-                        <div class="sl-bignum" style="color:#<?= e($t['accent']) ?>">
-                            <?= str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) ?>
-                        </div>
-                        <span class="sl-rule" style="background:#<?= e($t['accent2']) ?>"></span>
-                        <div class="sl-h2"><?= e((string) ($s['title'] ?? '')) ?></div>
-                        <div class="sl-sub" style="color:#<?= e($t['ink_soft']) ?>"><?= e((string) ($s['subtitle'] ?? '')) ?></div>
-
-                    <?php elseif ($isQuote): ?>
-                        <span class="sl-quote-bar" style="background:#<?= e($t['accent']) ?>">
-                            <i style="background:#<?= e($t['accent2']) ?>"></i>
-                        </span>
-                        <div class="sl-quote"><?= e((string) ($s['text'] ?? $s['title'] ?? '')) ?></div>
-                        <?php if (!empty($s['subtitle'])): ?>
-                            <div class="sl-quote-by" style="color:#<?= e($t['ink_soft']) ?>">
-                                <span style="background:#<?= e($t['accent2']) ?>"></span>
-                                <?= e((string) $s['subtitle']) ?>
-                            </div>
-                        <?php endif; ?>
-
-                    <?php elseif ($isStats): ?>
-                        <div class="sl-h2" style="margin-bottom:18px"><?= e((string) ($s['title'] ?? '')) ?></div>
-                        <div class="sl-stats">
-                            <?php foreach ((array) ($s['stats'] ?? []) as $st): ?>
-                                <div class="sl-stat" style="background:#<?= e($t['surface']) ?>;border-top-color:#<?= e($t['accent']) ?>">
-                                    <b style="color:#<?= e($t['accent2']) ?>"><?= e((string) ($st['value'] ?? '')) ?></b>
-                                    <i style="color:#<?= e($t['ink_soft']) ?>"><?= e((string) ($st['label'] ?? '')) ?></i>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-
-                    <?php else: ?>
-                        <div class="sl-h2"><?= e((string) ($s['title'] ?? '')) ?></div>
-                        <span class="sl-rule-sm" style="background:#<?= e($t['accent2']) ?>"></span>
-                        <div class="sl-card" style="background:#<?= e($t['surface']) ?>;border-left-color:#<?= e($t['accent']) ?>">
-                            <ul>
-                                <?php foreach ((array) ($s['bullets'] ?? []) as $b): ?>
-                                    <li style="--dot:#<?= e($t['accent2']) ?>"><?= aiInline((string) $b) ?></li>
-                                <?php endforeach; ?>
-                                <?php if (!empty($s['text'])): ?>
-                                    <li style="--dot:#<?= e($t['ink_soft']) ?>"><?= aiInline((string) $s['text']) ?></li>
-                                <?php endif; ?>
-                            </ul>
-                        </div>
-                    <?php endif; ?>
-
-                    <span class="sl-brand" style="color:#<?= e($t['ink_soft']) ?>">Mai Huy Hoạt</span>
-                </div>
-                <div class="sl-caption">
-                    <b><?= $i + 1 ?>.</b> <?= e((string) ($s['title'] ?? $s['text'] ?? 'Slide')) ?>
-                    <span class="sl-tag"><?= e($lay) ?></span>
-                </div>
-            </div>
-        <?php endforeach; ?>
+        <div class="prev-loading"><i class="fa-solid fa-spinner fa-spin"></i> Đang vẽ slide…</div>
     </div>
+
+    <script>
+    window.PREVIEW_DOC = {
+        id: <?= (int) $doc['id'] ?>,
+        theme: <?= json_encode((string) $doc['theme']) ?>,
+        slides: <?= json_encode($slides, JSON_UNESCAPED_UNICODE) ?>
+    };
+    </script>
 
 <?php else: ?>
     <!-- ============ Văn bản Word ============ -->
@@ -207,15 +126,15 @@ $count   = $isPptx ? count($slides) : count($blocks);
     </div>
 <?php endif; ?>
 
+<script src="<?= asset('/assets/js/ai-slides.js') ?>"></script>
 <script>
 (function () {
     var stage = document.getElementById('prev-stage');
     var gridBtn = document.getElementById('pv-grid');
     var listBtn = document.getElementById('pv-list');
-    if (!stage) { return; }
 
     function setView(v) {
-        stage.dataset.view = v;
+        if (stage) { stage.dataset.view = v; }
         if (gridBtn) { gridBtn.classList.toggle('is-on', v === 'grid'); }
         if (listBtn) { listBtn.classList.toggle('is-on', v === 'list'); }
         try { localStorage.setItem('pv-view', v); } catch (e) {}
@@ -228,17 +147,35 @@ $count   = $isPptx ? count($slides) : count($blocks);
     gridBtn && gridBtn.addEventListener('click', function () { setView('grid'); });
     listBtn && listBtn.addEventListener('click', function () { setView('list'); });
 
-    // Bấm slide để phóng to / thu nhỏ
-    stage.querySelectorAll('.sl-canvas').forEach(function (c) {
-        c.addEventListener('click', function () {
-            var cell = c.parentElement;
+    var doc = window.PREVIEW_DOC;
+    if (!stage || !doc || !window.SlideStudio) { return; }
+
+    stage.innerHTML = '';
+    (doc.slides || []).forEach(function (s, i) {
+        var cell = document.createElement('div');
+        cell.className = 'sl-cell';
+
+        var canvas = window.SlideStudio.renderSlide(s, i, doc.slides.length, doc.theme, {});
+        cell.appendChild(canvas);
+
+        var cap = document.createElement('div');
+        cap.className = 'sl-caption';
+        cap.innerHTML = '<b>' + (i + 1) + '.</b> '
+            + String(s.title || s.text || 'Slide').replace(/\*\*/g, '')
+            + '<span class="sl-tag">' + window.SlideStudio.esc(
+                (window.SlideStudio.LAYOUT_LABEL || {})[s.layout] || s.layout || 'content') + '</span>';
+        cell.appendChild(cap);
+
+        canvas.addEventListener('click', function () {
             var big = cell.classList.contains('is-zoom');
-            stage.querySelectorAll('.sl.is-zoom').forEach(function (x) { x.classList.remove('is-zoom'); });
+            stage.querySelectorAll('.sl-cell.is-zoom').forEach(function (x) { x.classList.remove('is-zoom'); });
             if (!big) {
                 cell.classList.add('is-zoom');
-                cell.scrollIntoView({block: 'center', behavior: 'smooth'});
+                cell.scrollIntoView({ block: 'center', behavior: 'smooth' });
             }
         });
+
+        stage.appendChild(cell);
     });
 })();
 </script>

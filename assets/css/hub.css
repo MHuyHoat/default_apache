@@ -77,6 +77,94 @@ body.hub {
 .hub-nav a:hover { background: var(--canvas); color: var(--ink); text-decoration: none; }
 .hub-nav a.active { background: var(--brand-soft); color: var(--brand-dark); }
 
+/* Nút menu di động — chỉ hiện ở màn hình hẹp */
+.hub-burger {
+    display: none;
+    margin-left: auto;
+    width: 40px; height: 40px; flex: 0 0 40px;
+    align-items: center; justify-content: center;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: var(--paper); color: var(--ink);
+    font-size: 15px; cursor: pointer; padding: 0;
+    transition: background .15s, border-color .15s, color .15s;
+}
+.hub-burger:hover { background: var(--canvas); border-color: var(--brand); color: var(--brand-dark); }
+.hub-burger.is-active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-dark); }
+.hub-nav-scrim { display: none; }
+
+/* ---------------- Mobile nav (≤860px) ---------------- */
+@media (max-width: 860px) {
+    /* Drawer đóng vẫn nằm ngoài khung phải; `clip` (khác `hidden`) không tạo
+       vùng cuộn nên sticky header vẫn hoạt động mà trang không bị rộng ra. */
+    html, body { overflow-x: clip; }
+    .hub-burger { display: inline-flex; }
+
+    /* Drawer trượt từ phải, không đẩy nội dung, không cắt chữ */
+    .hub-nav {
+        position: fixed;
+        top: 0; right: 0;
+        pointer-events: none;
+        height: 100vh;
+        height: 100dvh;
+        width: min(320px, 86vw);
+        margin: 0;
+        padding: 74px 14px 24px;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 3px;
+        background: var(--paper);
+        border-left: 1px solid var(--line);
+        box-shadow: -18px 0 48px rgba(15, 23, 42, .18);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        transform: translateX(103%);
+        transition: transform .26s cubic-bezier(.4, 0, .2, 1);
+        z-index: 60;
+        visibility: hidden;
+    }
+    .hub-nav.is-open { transform: translateX(0); visibility: visible; pointer-events: auto; }
+
+    .hub-nav a {
+        display: flex; align-items: center; gap: 10px;
+        padding: 12px 14px;
+        font-size: 14.5px;
+        font-weight: 500;
+        border-radius: 10px;
+        width: 100%;
+        white-space: normal;   /* cho phép xuống dòng thay vì cắt chữ */
+        min-height: 44px;      /* vùng chạm đủ lớn theo khuyến nghị a11y */
+    }
+    .hub-nav a i { width: 18px; text-align: center; }
+    .hub-nav a.active { font-weight: 600; }
+    /* Nhóm phụ: đường kẻ mảnh trước mục Quản trị */
+    .hub-nav a.nav-admin { margin-top: 8px; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; padding-top: 14px; }
+
+    .hub-nav-scrim {
+        display: block;
+        position: fixed; inset: 0;
+        background: rgba(15, 23, 42, .38);
+        backdrop-filter: blur(2px);
+        z-index: 55;
+        animation: hubFadeIn .2s ease;
+    }
+    .hub-nav-scrim[hidden] { display: none; }
+
+    body.nav-open { overflow: hidden; }
+
+    /* Header gọn lại: brand nhỏ hơn, không cần chiều cao 64px */
+    .hub-header .hub-wrap { min-height: 58px; gap: 12px; }
+    .hub-brand span:last-child { font-size: 15px; }
+    .hub-brand .mark { width: 30px; height: 30px; font-size: 13px; }
+}
+
+@keyframes hubFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .hub-nav { transition: none; }
+    .hub-nav-scrim { animation: none; }
+}
+
 /* ---------------- Hero ---------------- */
 .hub-hero {
     background: radial-gradient(1200px 400px at 12% -10%, #e0e7ff 0%, transparent 60%),
@@ -135,7 +223,10 @@ body.hub {
 .section-head p { margin: 4px 0 0; color: var(--ink-muted); font-size: 14px; }
 
 /* ---------------- Grid & cards ---------------- */
-.grid { display: grid; gap: 16px; }
+/* Cột mặc định là minmax(0,1fr) để nội dung dài (bảng, URL) không đẩy
+   lưới rộng hơn màn hình. */
+.grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.grid > * { min-width: 0; }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -173,6 +264,8 @@ table.hub-table th {
     font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
     border-bottom: 1px solid var(--line); white-space: nowrap;
 }
+/* Ô dữ liệu được xuống dòng; nếu vẫn quá hẹp thì .table-wrap cuộn ngang. */
+table.hub-table td { overflow-wrap: anywhere; }
 table.hub-table td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
 table.hub-table tr:last-child td { border-bottom: 0; }
 table.hub-table tbody tr:hover { background: #fcfcfd; }
@@ -313,13 +406,24 @@ pre.output.err { background: #2a0e0e; color: #fecaca; }
     .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
-    .hub-header .hub-wrap { padding: 10px 16px; flex-wrap: wrap; }
-    .hub-nav { width: 100%; margin-left: 0; overflow-x: auto; }
-    .hub-brand span:last-child { font-size: 15px; }
+    .hub-header .hub-wrap { padding: 10px 16px; }
     .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
     .form-row { grid-template-columns: 1fr; }
     .hub-section { padding: 32px 0; }
     .hub-hero { padding: 36px 0; }
+    .hub-wrap { padding: 0 16px; }
+}
+
+/* Màn hình hẹp: mọi lưới 2 cột khai báo inline (1fr 400px…) đều xếp dọc.
+   Dùng !important vì các trang đặt grid-template-columns trong style="". */
+@media (max-width: 860px) {
+    .grid[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+    .card { padding: 16px; }
+    .admin-top { flex-wrap: wrap; }
+    /* Bảng rộng: cho phép cuộn ngang trong khung thay vì tràn trang */
+    .table-wrap { -webkit-overflow-scrolling: touch; }
+    table.hub-table th, table.hub-table td { padding: 10px 11px; }
+    .admin-body .grid { gap: 14px; }
 }
 
 /* ===========================================================
@@ -347,6 +451,21 @@ pre.output.err { background: #2a0e0e; color: #fecaca; }
     color: #8b949e; font-size: 12.5px; padding: 7px 12px; border-radius: 7px; text-decoration: none;
 }
 .admin-side-foot a:hover { background: #161b22; color: #e6edf3; text-decoration: none; }
+
+/* Nút menu + nút đóng: chỉ dùng ở màn hình hẹp */
+.admin-burger {
+    display: none;
+    width: 38px; height: 38px; flex: 0 0 38px;
+    align-items: center; justify-content: center;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: var(--paper); color: var(--ink);
+    font-size: 15px; cursor: pointer; padding: 0;
+}
+.admin-burger:hover, .admin-burger.is-active {
+    background: var(--brand-soft); border-color: var(--brand); color: var(--brand-dark);
+}
+.admin-side-head { display: none; }
+.admin-side-scrim { display: none; }
 
 .admin-main { min-width: 0; background: var(--canvas); }
 .admin-top {
@@ -471,11 +590,71 @@ pre.output.err { background: #2a0e0e; color: #fecaca; }
 
 @media (max-width: 900px) {
     .admin-shell { grid-template-columns: 1fr; }
-    .admin-side { position: static; height: auto; flex-direction: row; overflow-x: auto; align-items: center; gap: 12px; }
-    .admin-nav { flex-direction: row; flex: 0 0 auto; }
-    .admin-side-foot { flex-direction: row; border: 0; padding: 0; }
+    .admin-burger { display: inline-flex; }
+
+    /* Sidebar thành drawer: không còn một hàng 21 link cuộn ngang */
+    .admin-side {
+        position: fixed;
+        top: 0; left: 0;
+        width: min(290px, 84vw);
+        height: 100vh;
+        height: 100dvh;
+        padding: 0 12px 18px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        transform: translateX(-103%);
+        transition: transform .26s cubic-bezier(.4, 0, .2, 1);
+        z-index: 60;
+        visibility: hidden;
+        box-shadow: 18px 0 48px rgba(2, 6, 23, .35);
+    }
+    .admin-side.is-open { transform: translateX(0); visibility: visible; }
+
+    /* Thanh tiêu đề trong drawer: tên + nút đóng, luôn thấy khi cuộn */
+    .admin-side-head {
+        display: flex; align-items: center; justify-content: space-between;
+        position: sticky; top: 0; z-index: 2;
+        margin: 0 -12px 6px; padding: 14px 16px;
+        background: #0d1117; border-bottom: 1px solid #21262d;
+    }
+    .admin-side-title { font-size: 13px; font-weight: 700; color: #e6edf3; display: flex; align-items: center; gap: 8px; }
+    .admin-side-close {
+        width: 32px; height: 32px; border-radius: 8px; padding: 0;
+        border: 1px solid #21262d; background: #161b22; color: #c9d1d9;
+        font-size: 14px; cursor: pointer;
+    }
+    .admin-side-close:hover { background: #21262d; color: #fff; }
+
+    /* Brand trong drawer: bỏ padding lớn của desktop */
+    .admin-side .hub-brand { padding: 4px 4px 12px !important; font-size: 14px; }
+
+    .admin-nav { flex-direction: column; flex: 1 1 auto; overflow: visible; gap: 2px; }
+    .admin-nav a { padding: 12px 13px; font-size: 14px; min-height: 44px; }
+    .admin-nav-label { margin: 14px 0 4px; }
+    .admin-side-foot { flex-direction: column; gap: 2px; margin-top: 10px; padding-top: 12px; }
+    .admin-side-foot a { min-height: 40px; display: flex; align-items: center; gap: 9px; }
+
+    .admin-side-scrim {
+        display: block;
+        position: fixed; inset: 0;
+        background: rgba(2, 6, 23, .48);
+        z-index: 55;
+    }
+    .admin-side-scrim[hidden] { display: none; }
+    body.admin-nav-open { overflow: hidden; }
+
+    .admin-top { padding: 12px 16px; gap: 10px; }
+    .admin-body { padding: 16px 16px 40px; }
+
     .ai-shell { grid-template-columns: 1fr; height: auto; }
     .ai-side { max-height: 160px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-side { transition: none; }
 }
 
 /* ===========================================================
