@@ -211,6 +211,38 @@ class OllamaClient
 
     /* ---------------- Service control ---------------- */
 
+    /**
+     * Đường dẫn script điều khiển Ollama (do root sở hữu, sudoers cho phép).
+     *
+     * Không gọi `ollama serve` trực tiếp trong PHP vì:
+     *   - `ollama serve` chạy nền vô hạn → exec() treo tới khi hết timeout.
+     *   - www-data không thể điều khiển tiến trình Ollama thuộc user khác.
+     * Helper được sudoers cho phép đúng các thao tác cần thiết, tách tiến
+     * trình khỏi request và chạy bằng user sở hữu kho model.
+     */
+    private function controlScript(): string
+    {
+        return dirname(__DIR__) . '/bin/ollama-control.sh';
+    }
+
+    /** Chạy script điều khiển, trả về [mã thoát, đầu ra]. */
+    private function runControl(string $action): array
+    {
+        $script = $this->controlScript();
+        if (!is_file($script)) {
+            return [127, 'Không tìm thấy bin/ollama-control.sh'];
+        }
+
+        // sudo nếu cần (trên máy chủ thật www-data đi qua sudoers NOPASSWD).
+        $prefix = function_exists('posix_geteuid') && posix_geteuid() === 0 ? '' : 'sudo -n ';
+        $cmd = $prefix . escapeshellarg($script) . ' ' . escapeshellarg($action) . ' 2>&1';
+
+        $out = [];
+        $code = 1;
+        @exec($cmd, $out, $code);
+        return [$code, implode("\n", $out)];
+    }
+
     /** Bật Ollama khi service đang tắt (chỉ trên máy chủ nội bộ). */
     public function startService(): array
     {
@@ -218,23 +250,42 @@ class OllamaClient
             return ['ok' => true, 'message' => 'Ollama đã chạy sẵn.'];
         }
 
-        $cmd = 'nohup /usr/local/bin/ollama serve > /tmp/ollama-hub.log 2>&1 &';
-        @exec($cmd);
+        [$code, $out] = $this->runControl('start');
 
-        for ($i = 0; $i < 20; $i++) {
-            usleep(500000);
+        // Script chỉ trả 0 khi API đã trả lời; kiểm tra lại cho chắc.
+        for ($i = 0; $i < 10; $i++) {
             if ($this->alive()) {
-                return ['ok' => true, 'message' => 'Đã khởi động Ollama.'];
+                return ['ok' => true, 'message' => 'Đã bật Ollama.'];
             }
+            usleep(300000);
         }
-        return ['ok' => false, 'message' => 'Không khởi động được Ollama. Xem /tmp/ollama-hub.log'];
+
+        $hint = trim($out);
+        return [
+            'ok'      => false,
+            'message' => 'Không bật được Ollama.'
+                . ($hint !== '' ? ' Chi tiết: ' . mb_substr($hint, 0, 300) : '')
+                . ' Xem /var/log/apache2/ollama-hub.log.',
+        ];
     }
 
     public function stopService(): array
     {
-        @exec("pkill -f 'ollama serve' 2>/dev/null");
-        usleep(700000);
-        return ['ok' => !$this->alive(), 'message' => $this->alive() ? 'Không dừng được Ollama.' : 'Đã dừng Ollama.'];
+        [$code, $out] = $this->runControl('stop');
+
+        for ($i = 0; $i < 10; $i++) {
+            if (!$this->alive()) {
+                return ['ok' => true, 'message' => 'Đã dừng Ollama.'];
+            }
+            usleep(300000);
+        }
+
+        $hint = trim($out);
+        return [
+            'ok'      => false,
+            'message' => 'Không dừng được Ollama.'
+                . ($hint !== '' ? ' Chi tiết: ' . mb_substr($hint, 0, 300) : ''),
+        ];
     }
 
     /* ---------------- HTTP ---------------- */
