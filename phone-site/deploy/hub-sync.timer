@@ -1,0 +1,16 @@
+# ============================================================
+#  Timer chạy hub-sync.service mỗi 2 phút.
+#     sudo systemctl enable --now hub-sync.timer
+# ============================================================
+[Unit]
+Description=Chạy đồng bộ tasks sang phone-site mỗi 2 phút
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=2min
+AccuracySec=15s
+RandomizedDelaySec=10
+Unit=hub-sync.service
+
+[Install]
+WantedBy=timers.target

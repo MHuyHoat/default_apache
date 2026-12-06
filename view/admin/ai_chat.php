@@ -217,4 +217,5 @@ window.AIC_CONFIG = {
 };
 </script>
 <script src="<?= asset('/assets/js/ai-slides.js') ?>"></script>
+<script src="<?= asset('/assets/js/voice-input.js') ?>"></script>
 <script src="<?= asset('/assets/js/ai-chat.js') ?>"></script>

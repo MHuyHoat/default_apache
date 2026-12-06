@@ -406,6 +406,31 @@ TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID             # telegram
 
 Worker chạy mỗi phút: `systemctl status hub-reminder.timer`
 
+#### Chạy nhắc việc trên điện thoại (phone-site)
+
+Muốn nhắc việc chạy 24/7 kể cả khi PC tắt, dùng site riêng trong
+**[`phone-site/`](phone-site/README.md)** — Go + SQLite, chạy trong chroot trên
+điện thoại Android đã root, công khai qua Cloudflare Tunnel.
+
+```bash
+# PC: đẩy tasks sang điện thoại mỗi 2 phút (chỉ đọc PostgreSQL, không sửa logic cũ)
+PHONE_SYNC_URL=http://127.0.0.1:8080
+PHONE_SYNC_SECRET=<trùng SYNC_SECRET trên điện thoại>
+```
+
+```bash
+# ⚠️ Khi điện thoại đã gửi nhắc, PHẢI tắt timer trên PC để tránh gửi 2 lần
+sudo systemctl disable --now hub-reminder.timer
+```
+
+Cài đặt, rollback, giới hạn và checklist bảo mật: xem
+[phone-site/docs/DEPLOY.md](phone-site/docs/DEPLOY.md) ·
+[phone-site/docs/SECURITY.md](phone-site/docs/SECURITY.md).
+
+Phía hub chỉ có thêm 3 file độc lập, **không sửa** `ReminderDispatcher` /
+`TaskRepository` / router: `service/Task/PhoneSyncClient.php`,
+`bin/phone-sync.php`, `bin/phone-sync.sh`.
+
 ---
 
 ## 🔐 Bảo mật

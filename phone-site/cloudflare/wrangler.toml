@@ -1,0 +1,26 @@
+# Cloudflare Worker: trang bảo trì khi PC (origin) tắt hẳn.
+# Deploy: npx wrangler deploy   (xem ../docs/CLOUDFLARE-FALLBACK.md)
+
+name = "hub-maintenance-fallback"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Không cần biến môi trường.
+# Áp dụng cho MỌI hostname có route tới Worker này → 302 sang
+# https://baotri.maihuyhoat.io.vn khi origin chết.
+# Host nào không muốn bảo trì (baotri., admin.) thì ĐỪNG thêm route cho nó.
+
+# KHÔNG đặt route ở đây — khai báo trên Dashboard để không ghi đè
+# cấu hình tunnel hiện có:
+#   Workers & Pages → hub-maintenance-fallback → Settings → Triggers → Add route
+#     maihuyhoat.io.vn/*
+#     www.maihuyhoat.io.vn/*
+#
+# Nếu muốn khai báo bằng tệp, bỏ comment:
+# routes = [
+#   { pattern = "maihuyhoat.io.vn/*", zone_name = "maihuyhoat.io.vn" },
+#   { pattern = "www.maihuyhoat.io.vn/*", zone_name = "maihuyhoat.io.vn" }
+# ]
+
+[observability]
+enabled = true

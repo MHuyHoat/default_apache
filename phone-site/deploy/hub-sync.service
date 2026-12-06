@@ -1,0 +1,34 @@
+# ============================================================
+#  Đẩy tasks từ PostgreSQL (PC) sang phone-site mỗi 2 phút.
+#
+#  Cài:
+#     sudo cp deploy/hub-sync.service deploy/hub-sync.timer /etc/systemd/system/
+#     sudo systemctl daemon-reload
+#     sudo systemctl enable --now hub-sync.timer
+#
+#  Xem log:
+#     systemctl status hub-sync.timer
+#     journalctl -u hub-sync.service -n 50
+#
+#  Sửa WorkingDirectory/User nếu repo nằm ở chỗ khác.
+# ============================================================
+[Unit]
+Description=Hub → phone-site task sync
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/root
+Environment=PHP_BIN=/usr/bin/php
+ExecStart=/var/www/root/bin/phone-sync.sh
+# Chỉ cần thiết khi timer chạy dày; giữ log ngắn gọn.
+StandardOutput=journal
+StandardError=journal
+# Vùng làm việc chỉ đọc + ghi log
+ReadWritePaths=/var/www/root/storage/logs
+
+[Install]
+WantedBy=multi-user.target

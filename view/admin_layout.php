@@ -3,6 +3,8 @@
 /** @var string $title */
 $nav = $nav ?? '';
 $user = Security::user();
+$phoneRemoteUrl = getenv('PHONE_REMOTE_URL') ?: '';
+$phoneRemoteToken = getenv('PHONE_REMOTE_TOKEN') ?: '';
 
 $menu = [
     'dashboard'    => ['/admin', 'Tổng quan', 'fa-solid fa-gauge-high'],
@@ -78,6 +80,15 @@ $current = basename(parse_url($_SERVER['REQUEST_URI'] ?? '/admin', PHP_URL_PATH)
         </nav>
         <div class="admin-side-foot">
             <a href="/" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Xem trang công khai</a>
+            <a href="https://admin-phone.maihuyhoat.io.vn/device" target="_blank" rel="noopener">
+                <i class="fa-solid fa-mobile-screen-button"></i> Điều khiển điện thoại
+            </a>
+            <?php if ($phoneRemoteUrl !== '' && $phoneRemoteToken !== ''): ?>
+                <a href="<?= e($phoneRemoteUrl) ?>/?token=<?= e(urlencode($phoneRemoteToken)) ?>"
+                   target="_blank" rel="noopener">
+                    <i class="fa-solid fa-tv"></i> Bật điều khiển live
+                </a>
+            <?php endif; ?>
             <a href="/admin/logout"><i class="fa-solid fa-right-from-bracket"></i> Đăng xuất</a>
         </div>
         <div class="admin-side-head">

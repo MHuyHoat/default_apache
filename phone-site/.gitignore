@@ -1,0 +1,24 @@
+# Bí mật — không bao giờ commit
+.env
+.env.*
+!.env.example
+
+# Dữ liệu chạy
+data/
+*.db
+*.db-wal
+*.db-shm
+logs/
+*.log
+
+# Build output
+bin/
+phone-site
+phone-site-*
+
+# OS / editor
+.DS_Store
+*.swp
+
+# Binary build rơi vào thư mục package khi chạy `go build ./...`
+server/server

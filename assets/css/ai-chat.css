@@ -200,6 +200,9 @@
 }
 .aic-icon-btn:hover { background: #f1f5f9; color: var(--aic-ink); }
 .aic-icon-btn.is-rec { background: #fee2e2; color: #dc2626; animation: aicPulse 1.2s infinite; }
+/* Không hỗ trợ Web Speech: vẫn bấm được để đọc hướng dẫn, nên không làm mờ hẳn. */
+.aic-icon-btn.is-unsupported { color: #b45309; }
+.aic-icon-btn.is-unsupported:hover { background: #fffbeb; }
 @keyframes aicPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,.4); } 50% { box-shadow: 0 0 0 8px rgba(220,38,38,0); } }
 .aic-send {
     width: 36px; height: 36px; flex: 0 0 36px; border-radius: 9px; border: none;

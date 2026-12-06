@@ -26,6 +26,7 @@ require_once __DIR__ . '/config/Database.php';
 require_once __DIR__ . '/helpers/Security.php';
 require_once __DIR__ . '/helpers/Access.php';
 require_once __DIR__ . '/helpers/View.php';
+require_once __DIR__ . '/helpers/Maintenance.php';
 
 // Không hiển thị lỗi chi tiết ra trình duyệt ở production
 $debug = (getenv('APP_DEBUG') === '1');
@@ -247,6 +248,17 @@ function route_match(string $pattern, string $path, array &$params): bool
     return true;
 }
 
+// ---------- Bảo trì chủ động ----------
+// Bật bằng cờ tệp (bin/maintenance.sh on) hoặc MAINTENANCE_MODE=1.
+// Admin đã đăng nhập / IP allowlist / cookie bypass vẫn vào được để sửa lỗi.
+if (Maintenance::isForced()
+    && !Maintenance::isExemptPath($path)
+    && !Maintenance::canBypass()
+) {
+    Maintenance::redirectToMaintenance($path, 'maintenance');
+}
+Maintenance::clearLoopMark();
+
 // Phân quyền theo nhóm chức năng (giáo viên có thể chỉnh trong /admin/access)
 Access::guard($path);
 
@@ -273,12 +285,21 @@ foreach ($routes as [$routeMethod, $pattern, $controllerName, $action]) {
         $controller = new $controllerName();
         $controller->{$action}($params);
     } catch (Throwable $th) {
-        http_response_code(500);
         error_log('[hub] ' . $th->getMessage() . ' @ ' . $th->getFile() . ':' . $th->getLine());
-        if ($debug) {
-            echo '<pre>' . htmlspecialchars((string) $th) . '</pre>';
+
+        // Lỗi runtime: API trả JSON 503; trang HTML chuyển sang trang bảo trì
+        // (trừ khi admin đang sửa lỗi hoặc MAINTENANCE_REDIRECT_ON_ERROR=0).
+        if ($debug || Maintenance::canBypass()
+            || !Maintenance::redirectOnError()
+        ) {
+            http_response_code(500);
+            if ($debug) {
+                echo '<pre>' . htmlspecialchars((string) $th) . '</pre>';
+            } else {
+                echo 'Đã xảy ra lỗi. Vui lòng thử lại sau.';
+            }
         } else {
-            echo 'Đã xảy ra lỗi. Vui lòng thử lại sau.';
+            Maintenance::redirectToMaintenance($path, 'error');
         }
     }
     break;

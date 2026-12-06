@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Đang bảo trì — Mai Huy Hoạt</title>
+<meta name="description" content="Trang đang bảo trì. Bạn có thể chat hỗ trợ trực tiếp với admin qua Telegram.">
+<meta name="theme-color" content="#4f46e5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/app.css">
+<script src="/config.js" defer></script>
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+
+<header class="site-header">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">MH</span>
+    <span class="brand-text">
+      <strong data-config="siteName">Mai Huy Hoạt</strong>
+      <span data-config="domain">maihuyhoat.io.vn</span>
+    </span>
+  </div>
+  <span class="badge" role="status">
+    <span class="dot" aria-hidden="true"></span>
+    <span data-config="statusBadge">Đang bảo trì</span>
+  </span>
+</header>
+
+<main id="main" class="hero">
+  <h1>Trang đang được bảo trì</h1>
+  <p class="lede" data-config="description">
+    Mình đang nâng cấp hệ thống. Trang sẽ tự trở lại, bạn không cần làm gì thêm.
+  </p>
+
+  <div class="meta-grid">
+    <div class="meta-card">
+      <span class="meta-label">Tiến độ</span>
+      <strong data-config="eta">Dự kiến hoàn tất: trong hôm nay</strong>
+    </div>
+    <div class="meta-card">
+      <span class="meta-label">Cập nhật lần cuối</span>
+      <strong data-config="lastUpdated">—</strong>
+    </div>
+    <div class="meta-card">
+      <span class="meta-label">Trạng thái máy chủ</span>
+      <strong id="health-state" class="health health--unknown" aria-live="polite">Đang kiểm tra…</strong>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="button" id="open-chat" class="btn btn--primary">
+      💬 Chat hỗ trợ
+    </button>
+    <button type="button" id="reload" class="btn btn--ghost">
+      🔄 Kiểm tra lại
+    </button>
+  </div>
+
+  <p class="fallback">
+    Nếu nút chat không hoạt động, nhắn trực tiếp cho admin trên Telegram:
+    <a id="telegram-fallback" href="https://t.me/" rel="noopener noreferrer">mở Telegram</a>.
+  </p>
+</main>
+
+<footer class="site-footer">
+  <span>© <span id="year">2026</span> Mai Huy Hoạt</span>
+  <span aria-hidden="true">·</span>
+  <span>Hub Giáo viên Tin học</span>
+</footer>
+
+<!-- ============ Widget chat ============ -->
+<div id="chat-root" class="chat" hidden aria-live="polite">
+  <div class="chat__backdrop" data-chat-close tabindex="-1"></div>
+  <section class="chat__panel" role="dialog" aria-modal="true" aria-labelledby="chat-title">
+    <header class="chat__head">
+      <div>
+        <h2 id="chat-title">Hỗ trợ trực tiếp</h2>
+        <p class="chat__sub" id="chat-status">Đang kết nối…</p>
+      </div>
+      <button type="button" class="chat__close" data-chat-close aria-label="Đóng cửa sổ chat">✕</button>
+    </header>
+
+    <div id="chat-banner" class="chat__banner" role="alert" hidden>
+      Admin đang bận, vui lòng chờ hoặc để lại lời nhắn — tin của bạn vẫn được gửi tới admin.
+    </div>
+
+    <ol id="chat-log" class="chat__log" aria-label="Nội dung hội thoại" aria-live="polite"></ol>
+
+    <form id="chat-form" class="chat__form" autocomplete="off">
+      <label class="visually-hidden" for="chat-input">Nhập tin nhắn</label>
+      <textarea id="chat-input" name="message" rows="2" maxlength="2000"
+                placeholder="Nhập tin nhắn… (Ctrl+Enter để gửi)" required></textarea>
+      <button type="submit" class="btn btn--primary btn--send" id="chat-send">Gửi</button>
+    </form>
+
+    <p class="chat__foot">
+      Không gửi mật khẩu hay thông tin nhạy cảm.
+      <a id="chat-telegram" href="https://t.me/" rel="noopener noreferrer">Mở Telegram</a>
+      <span class="chat__note">Tin nhắn được chuyển tới admin qua Telegram; admin trả lời sẽ hiện tại đây.</span>
+    </p>
+  </section>
+</div>
+
+<noscript>
+  <div class="noscript">
+    Trang cần JavaScript để mở khung chat. Bạn vẫn có thể
+    <a href="https://t.me/">nhắn admin qua Telegram</a>.
+  </div>
+</noscript>
+</body>
+</html>

@@ -1,0 +1,44 @@
+/* Trang điều khiển điện thoại — ảnh chụp + input. */
+.device-stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  background: #0b1220;
+  border-radius: 14px;
+  padding: 10px;
+  overflow: hidden;
+}
+.device-screen {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 72vh;
+  border-radius: 10px;
+  background: #000;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+.device-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+.device-text {
+  flex: 1 1 220px;
+  min-width: 160px;
+  padding: 9px 11px;
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 9px;
+  font: inherit;
+}
+.device-status {
+  margin: 8px 0 0;
+  color: var(--muted, #64748b);
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  .device-screen { max-height: 58vh; }
+}

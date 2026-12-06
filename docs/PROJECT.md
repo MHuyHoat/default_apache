@@ -23,6 +23,7 @@
 11B. [Giao diện di động](#11b-giao-diện-di-động)
 12. [Kiểm thử nhanh](#12-kiểm-thử-nhanh)
 13. [Ghi chú triển khai thực tế](#13-ghi-chú-triển-khai-thực-tế)
+13A. [Nhập bằng giọng nói trên điện thoại](#13a-nhập-bằng-giọng-nói-trên-điện-thoại)
 
 ---
 
@@ -1324,6 +1325,63 @@ print(s.id)
 | Mật khẩu | bcrypt + `session_regenerate_id()` |
 | Ẩn lỗi production | `APP_DEBUG=0` → chỉ ghi `error_log` |
 | Chặn file nhạy cảm | `.htaccess`: `.env`, `config/`, `data/`, `bin/`, `docker/` |
+
+---
+
+## 13A. Nhập bằng giọng nói trên điện thoại
+
+Trang **Công việc** (`/admin/tasks`) và **Trợ lý AI** (`/admin/ai/chat`) dùng chung
+`assets/js/voice-input.js` (Web Speech API).
+
+### Vì sao trước đây "không nghe được"
+
+| Nguyên nhân | Biểu hiện | Đã sửa |
+|---|---|---|
+| Đọc `ev.resultIndex..results.length` rồi **gán đè** vào ô nhập | Nói cả câu chỉ còn nửa sau (vd. "nhắc tôi nộp báo cáo tháng 11" → "tháng 11") | Ghép lại toàn bộ `results` tích luỹ |
+| Không có Web Speech API thì chỉ làm mờ nút | Bấm không có phản hồi, tưởng micro hỏng | Bấm vào hiện hướng dẫn (dùng Chrome / 🎤 Gboard) |
+| `onerror` in mã thô `not-allowed`, `network`… | Không biết cách xử lý | Dịch sang tiếng Việt kèm cách khắc phục |
+| Mở bằng HTTP (vd. `http://192.168.1.x`) | Chrome chặn micro, trả `not-allowed` | Cảnh báo rõ "cần HTTPS" trước khi gọi API |
+| **`start()` gọi sau `getUserMedia()`** | **Bấm nút không phản hồi, micro "chết" dù đã cấp quyền** | **Gọi `start()` đồng bộ ngay trong cú chạm** (Chrome yêu cầu user activation) |
+
+### Kiểm tra
+
+```bash
+node tests/voice-input.test.js     # 10 test, không cần trình duyệt
+```
+
+### Nếu vẫn "không nghe được" trên điện thoại
+
+1. **Bắt buộc HTTPS** — mở `https://maihuyhoat.io.vn/admin/tasks`, không dùng
+   `http://192.168.x.x:81`.
+2. Dùng **Chrome** (không dùng trình duyệt trong Zalo/Facebook/Messenger —
+   các WebView này thường không có Web Speech API).
+3. Cấp quyền: 🔒 cạnh địa chỉ → Quyền → **Micro** → Cho phép.
+4. Tắt VPN nếu báo lỗi `network` (dịch vụ nhận giọng nói của Google bị chặn).
+5. Dự phòng luôn dùng được: bấm nút **🎤 trên bàn phím Gboard** — không phụ
+   thuộc Web Speech API, hoạt động cả khi trang là HTTP.
+
+### `not-allowed` dù đã cho phép Micro
+
+Triệu chứng: Chrome đã hiện "Đã cho phép: Micrô" nhưng bấm micro vẫn báo lỗi.
+Đây là lỗi đã được ghi nhận rộng rãi, **không phải** quyền micro.
+
+| Thứ tự kiểm tra | Cách xử lý |
+|---|---|
+| 1. Đang mở trong **trình duyệt của app** (Zalo, Facebook, Messenger, Google)? | Web đã tự phát hiện và hiện nút **"Mở bằng Chrome"** (intent:// … package=com.android.chrome). Bấm vào đó. |
+| 2. Ứng dụng **Google** bị tắt/vô hiệu hoá | Chrome Android mượn dịch vụ nhận dạng của Google app. Bật lại trong Cài đặt → Ứng dụng → Google. |
+| 3. Google app thiếu quyền micro | Cài đặt → Ứng dụng → **Google** → Quyền → **Micro** → Cho phép (khác với quyền của Chrome!). |
+| 4. Chrome bật **Tiết kiệm dữ liệu** | Cài đặt Chrome → Tiết kiệm dữ liệu → Tắt. |
+| 5. VPN / DNS lọc chặn `google.com` | Tắt VPN, đổi DNS. |
+| 6. Ngôn ngữ nhận dạng | Cài đặt → Hệ thống → Ngôn ngữ → Tải gói **Tiếng Việt**. |
+
+**Dự phòng chắc chắn hoạt động:** bấm nút **🎤 trên bàn phím Gboard** — dùng
+dịch vụ nhận dạng của bàn phím, không phụ thuộc Web Speech API của trang.
+
+> **Bài học quan trọng:** không bao giờ `await`/`.then()` trước
+> `SpeechRecognition.start()`. Chrome chỉ cấp quyền micro khi còn *user
+> activation* từ cú chạm; chờ Promise (kể cả `getUserMedia()`) là mất activation
+> và recognition im lặng không chạy. Test
+> `tests/voice-input.test.js` khoá lại hành vi này.
 
 ---
 

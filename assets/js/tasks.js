@@ -130,52 +130,49 @@
 
     /* ---------------- Giọng nói ---------------- */
 
-    var recog = null;
+    // Dùng HubVoice (assets/js/voice-input.js) — logic ghép transcript đã sửa
+    // lỗi mất chữ khi Chrome Android trả results tích luỹ.
     (function setupVoice() {
-        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SR || !voiceBtn) {
-            if (voiceBtn) {
-                voiceBtn.style.opacity = '0.35';
-                voiceBtn.title = 'Trình duyệt không hỗ trợ nhập giọng nói';
-            }
-            return;
-        }
-        recog = new SR();
-        recog.lang = 'vi-VN';
-        recog.continuous = false;
-        recog.interimResults = true;
+        if (!voiceBtn) { return; }
 
-        recog.onresult = function (ev) {
-            var t = '';
-            for (var i = ev.resultIndex; i < ev.results.length; i++) {
-                t += ev.results[i][0].transcript;
+        var voice = (window.HubVoice && window.HubVoice.create({
+            getBase: function () { return input.value; },
+            onText: function (text) { input.value = text; },
+            onState: function (s) { voiceBtn.classList.toggle('is-rec', s === 'listening'); },
+            onHint: function (msg, level) {
+                setHint(msg, level === 'error' ? '#dc2626'
+                    : level === 'ok' ? '#059669'
+                    : level === 'warn' ? '#b45309' : '#4f46e5');
+            },
+            onError: function (info) {
+                // not-allowed trên Android thường do WebView trong app: đưa nút
+                // mở bằng Chrome thật để người dùng bấm là dùng được ngay.
+                if (info.action !== 'chrome') { return; }
+                var url = window.HubVoice.chromeIntentUrl();
+                setHint(info.text
+                    + '<br><a href="' + url + '" class="btn btn-sm btn-primary" '
+                    + 'style="display:inline-block;margin-top:8px">'
+                    + 'Mở bằng Chrome</a>', '#dc2626');
             }
-            input.value = t;
-        };
-        recog.onend = function () {
-            voiceBtn.classList.remove('is-rec');
-            if (input.value.trim() !== '') {
-                setHint('Đã nghe xong. Bấm nút gửi để phân tích.', '#4f46e5');
-            }
-        };
-        recog.onerror = function (e) {
-            voiceBtn.classList.remove('is-rec');
-            setHint('Không nghe được: ' + e.error, '#dc2626');
-        };
+        })) || null;
+
+        if (!voice || !voice.supported) {
+            // Không im lặng nữa: nút vẫn bấm được và giải thích cách nhập.
+            voiceBtn.classList.add('is-unsupported');
+            voiceBtn.title = 'Trình duyệt không hỗ trợ nhận giọng nói — bấm để xem cách khắc phục';
+        }
 
         voiceBtn.addEventListener('click', function () {
-            if (voiceBtn.classList.contains('is-rec')) {
-                recog.stop();
-                voiceBtn.classList.remove('is-rec');
+            if (!voice || !voice.supported) {
+                setHint(
+                    'Trình duyệt này không hỗ trợ nhận giọng nói. Hãy mở bằng <b>Chrome</b> '
+                    + '(không dùng trình duyệt trong Zalo/Facebook), hoặc bấm nút 🎤 trên '
+                    + 'bàn phím Gboard để nói.',
+                    '#b45309'
+                );
                 return;
             }
-            try {
-                recog.start();
-                voiceBtn.classList.add('is-rec');
-                setHint('Đang nghe… hãy nói câu lệnh.', '#dc2626');
-            } catch (e) {
-                setHint('Không bật được micro.', '#dc2626');
-            }
+            voice.toggle();
         });
     })();
 

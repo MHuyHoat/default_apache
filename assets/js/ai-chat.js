@@ -397,39 +397,52 @@
 
     /* ---------------- Giọng nói ---------------- */
 
-    var recog = null;
     function setupMic() {
-        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SR) {
-            el.mic.title = 'Trình duyệt không hỗ trợ nhập giọng nói';
-            el.mic.style.opacity = '0.35';
-            return;
-        }
-        recog = new SR();
-        recog.lang = 'vi-VN';
-        recog.continuous = false;
-        recog.interimResults = true;
-
-        recog.onresult = function (ev) {
-            var t = '';
-            for (var i = ev.resultIndex; i < ev.results.length; i++) {
-                t += ev.results[i][0].transcript;
+        var voice = (window.HubVoice && window.HubVoice.create({
+            getBase: function () { return el.input.value; },
+            onText: function (text) {
+                el.input.value = text;
+                el.input.style.height = 'auto';
+                el.input.style.height = Math.min(el.input.scrollHeight, 200) + 'px';
+            },
+            onState: function (s) { el.mic.classList.toggle('is-rec', s === 'listening'); },
+            onHint: function (msg, level) {
+                if (!el.hint) { return; }
+                el.hint.textContent = msg;
+                el.hint.style.color = level === 'error' ? '#dc2626'
+                    : level === 'ok' ? '#059669'
+                    : level === 'warn' ? '#b45309' : '';
+            },
+            onError: function (info) {
+                if (!el.hint || info.action !== 'chrome') { return; }
+                var url = window.HubVoice.chromeIntentUrl();
+                el.hint.textContent = '';
+                var link = document.createElement('a');
+                link.href = url;
+                link.className = 'aic-chip';
+                link.style.cssText = 'display:inline-flex;margin-top:6px;text-decoration:none';
+                link.textContent = 'Mở bằng Chrome';
+                el.hint.appendChild(document.createTextNode(info.text + ' '));
+                el.hint.appendChild(link);
+                el.hint.style.color = '#dc2626';
             }
-            el.input.value = t;
-            el.input.style.height = 'auto';
-            el.input.style.height = Math.min(el.input.scrollHeight, 200) + 'px';
-        };
-        recog.onend = function () { el.mic.classList.remove('is-rec'); };
-        recog.onerror = function () { el.mic.classList.remove('is-rec'); };
+        })) || null;
+
+        if (!voice || !voice.supported) {
+            el.mic.title = 'Trình duyệt không hỗ trợ nhận giọng nói — bấm để xem cách khắc phục';
+            el.mic.classList.add('is-unsupported');
+        }
 
         el.mic.addEventListener('click', function () {
-            if (!recog) { return; }
-            if (el.mic.classList.contains('is-rec')) {
-                recog.stop();
-                el.mic.classList.remove('is-rec');
-            } else {
-                try { recog.start(); el.mic.classList.add('is-rec'); } catch (e) { /* bỏ qua */ }
+            if (!voice || !voice.supported) {
+                if (el.hint) {
+                    el.hint.textContent = 'Trình duyệt này không hỗ trợ nhận giọng nói. '
+                        + 'Hãy mở bằng Chrome, hoặc bấm 🎤 trên bàn phím Gboard để nói.';
+                    el.hint.style.color = '#b45309';
+                }
+                return;
             }
+            voice.toggle();
         });
     }
 

@@ -388,4 +388,5 @@ $prioColor = ['high' => '#dc2626', 'normal' => '#4f46e5', 'low' => '#64748b'];
 <script>
 window.TASK_CFG = { csrf: <?= json_encode(Security::csrfToken()) ?> };
 </script>
+<script src="<?= asset('/assets/js/voice-input.js') ?>"></script>
 <script src="<?= asset('/assets/js/tasks.js') ?>"></script>

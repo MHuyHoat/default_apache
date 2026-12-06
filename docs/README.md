@@ -745,6 +745,7 @@ assets/js/
   ai-chat.js               Chat admin: SSE, tệp, giọng nói, tạo tài liệu
   ai-slides.js             Slide Studio: xem & sửa slide trong chat
   tasks.js                 Nhập công việc bằng giọng nói
+  voice-input.js           Nhập giọng nói dùng chung (Web Speech) + test ở tests/
 helpers/
   Env.php                  Nạp .env (ưu tiên env thật → settings → default)
   View.php                 + asset() versioning chống cache
